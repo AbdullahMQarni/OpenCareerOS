@@ -1,0 +1,253 @@
+:root {
+  --ocos-ink: #14120f;
+  --ocos-ink-raised: #2a2620;
+  --ocos-on-ink: #f2ebdd;
+  --ocos-on-ink-muted: #cfc6b5;
+  --ocos-on-ink-subtle: #a69d8c;
+
+  --ocos-cream: #f5ede0;
+  --ocos-sand: #e6dccb;
+  --ocos-paper: #ffffff;
+  --ocos-text: #14120f;
+  --ocos-text-muted: #5a544a;
+
+  --ocos-saffron: #e2a524;
+  --ocos-saffron-ink: #8a5a00;
+  --ocos-saffron-tint: #fbe3b4;
+  --ocos-saffron-tint-text: #6b4a08;
+
+  --ocos-sage-tint: #ddebdf;
+  --ocos-sage-tint-text: #2f5a3c;
+
+  --ocos-coral-tint: #fbdcd2;
+  --ocos-coral-tint-text: #8a2e16;
+
+  --ocos-danger: #b23a1e;
+  --ocos-progress-track: #fff6e3;
+
+  --ocos-radius-input: 12px;
+  --ocos-radius-nav: 14px;
+  --ocos-radius-button: 16px;
+  --ocos-radius-card: 22px;
+  --ocos-radius-tabbar: 24px;
+  --ocos-radius-hero: 28px;
+  --ocos-radius-pill: 999px;
+
+  --ocos-font-ar-heading:
+    "Noto Kufi Arabic", "IBM Plex Sans Arabic", sans-serif;
+  --ocos-font-ar-body: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
+  --ocos-font-en: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+}
+
+html,
+body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--ocos-cream);
+  color: var(--ocos-text);
+  font-size: 15px;
+  -webkit-font-smoothing: antialiased;
+}
+
+html[lang="ar"] body {
+  font-family: var(--ocos-font-ar-body);
+  line-height: 1.8;
+}
+
+html[lang="en"] body {
+  font-family: var(--ocos-font-en);
+  line-height: 1.6;
+}
+
+*:focus-visible {
+  outline: 2px solid var(--ocos-saffron-ink);
+  outline-offset: 2px;
+}
+
+html[lang="ar"] * {
+  letter-spacing: 0;
+  font-style: normal;
+}
+
+[dir="rtl"] .ocos-directional {
+  transform: scaleX(-1);
+}
+
+.ocos-app-shell {
+  min-height: 100vh;
+  display: flex;
+  background-color: var(--ocos-cream);
+}
+
+.ocos-sidebar {
+  width: 220px;
+  flex-shrink: 0;
+  background-color: var(--ocos-ink);
+  color: var(--ocos-on-ink);
+  padding: 24px 16px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  position: sticky;
+  top: 0;
+  height: 100vh;
+}
+
+.ocos-main {
+  flex: 1;
+  min-width: 0;
+  padding: 20px;
+}
+
+.ocos-main-inner {
+  max-width: 1040px;
+  margin-inline: auto;
+}
+
+.ocos-hero {
+  background-color: var(--ocos-ink);
+  color: var(--ocos-on-ink);
+  border-radius: var(--ocos-radius-hero);
+  padding: 30px 36px;
+}
+
+@media (max-width: 767px) {
+  .ocos-app-shell {
+    flex-direction: column;
+  }
+
+  .ocos-main {
+    padding: 0 16px 96px;
+  }
+
+  .ocos-hero {
+    margin-inline: -16px;
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    border-end-start-radius: var(--ocos-radius-hero);
+    border-end-end-radius: var(--ocos-radius-hero);
+    padding: 24px 20px;
+  }
+}
+
+.ocos-bottom-bar {
+  position: fixed;
+  inset-block-end: 0;
+  inset-inline: 0;
+  background-color: var(--ocos-paper);
+  border-block-start: 1px solid var(--ocos-sand);
+  box-shadow: 0 -1px 0 var(--ocos-sand);
+  border-start-start-radius: var(--ocos-radius-tabbar);
+  border-start-end-radius: var(--ocos-radius-tabbar);
+  padding: 8px 12px;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 6px;
+  z-index: 100;
+}
+
+.ocos-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border: 0;
+  border-radius: var(--ocos-radius-nav);
+  background: transparent;
+  color: var(--ocos-on-ink-muted);
+  cursor: pointer;
+  font-size: 14px;
+  font-weight: 500;
+  text-align: start;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ocos-nav-btn:hover {
+  background-color: var(--ocos-ink-raised);
+  color: var(--ocos-on-ink);
+}
+
+.ocos-nav-btn[aria-current="page"] {
+  background-color: var(--ocos-saffron);
+  color: var(--ocos-ink);
+  font-weight: 600;
+}
+
+html[lang="ar"] .ocos-nav-btn[aria-current="page"] {
+  font-family: var(--ocos-font-ar-heading);
+}
+
+.ocos-tab-btn {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 3px;
+  min-height: 48px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: var(--ocos-radius-pill);
+  background: transparent;
+  color: var(--ocos-text-muted);
+  cursor: pointer;
+  font-size: 12px;
+  font-weight: 500;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ocos-tab-btn[aria-current="page"] {
+  background-color: var(--ocos-ink);
+  color: var(--ocos-on-ink);
+  font-weight: 600;
+}
+
+.ocos-segmented {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 4px;
+  padding: 4px;
+  background-color: var(--ocos-ink-raised);
+  border-radius: var(--ocos-radius-nav);
+}
+
+.ocos-segmented-btn {
+  min-height: 36px;
+  padding: 6px 10px;
+  border: 0;
+  border-radius: 10px;
+  background: transparent;
+  color: var(--ocos-on-ink-muted);
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: 600;
+  transition:
+    background-color 120ms ease,
+    color 120ms ease;
+}
+
+.ocos-segmented-btn[aria-pressed="true"] {
+  background-color: var(--ocos-on-ink);
+  color: var(--ocos-ink);
+}
+
+.ocos-btn-destructive {
+  background-color: transparent;
+  color: var(--ocos-danger);
+  border: 0;
+}
+
+.ocos-btn-destructive:hover {
+  background-color: var(--ocos-coral-tint);
+}

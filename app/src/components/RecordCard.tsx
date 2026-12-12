@@ -1,0 +1,105 @@
+import { Box, Group, Stack, Text, Title } from "@mantine/core";
+import { useMediaQuery } from "@mantine/hooks";
+import { Tag, type TagVariant } from "./Tag";
+
+export interface RecordCardTag {
+  label: string;
+  variant?: TagVariant;
+}
+
+export interface RecordCardProps {
+  year: string;
+  title: string;
+  meta?: string;
+  description?: string;
+  tags?: RecordCardTag[];
+}
+
+export function RecordCard({
+  year,
+  title,
+  meta,
+  description,
+  tags,
+}: RecordCardProps) {
+  const isDesktop = useMediaQuery("(min-width: 768px)", true);
+
+  return (
+    <Box
+      component="article"
+      style={{
+        backgroundColor: "var(--ocos-paper)",
+        borderRadius: "var(--ocos-radius-card)",
+        padding: isDesktop ? "20px 22px" : "16px 18px",
+        display: "grid",
+        gridTemplateColumns: "74px 1fr",
+        gap: "12px",
+        alignItems: "start",
+      }}
+    >
+      <Text
+        style={{
+          fontFamily: "var(--mantine-font-family-headings)",
+          fontSize: "26px",
+          fontWeight: 900,
+          lineHeight: 1.2,
+          color: "var(--ocos-saffron-ink)",
+        }}
+      >
+        {year || "—"}
+      </Text>
+      <Stack gap={6} style={{ minWidth: 0 }}>
+        <Title
+          order={3}
+          dir="auto"
+          style={{
+            fontSize: isDesktop ? "19px" : "17px",
+            lineHeight: 1.4,
+            color: "var(--ocos-text)",
+            overflowWrap: "anywhere",
+          }}
+        >
+          {title}
+        </Title>
+        {meta && (
+          <Text
+            dir="auto"
+            style={{
+              fontSize: "14px",
+              lineHeight: 1.5,
+              color: "var(--ocos-text-muted)",
+            }}
+          >
+            {meta}
+          </Text>
+        )}
+        {description && (
+          <Text
+            dir="auto"
+            style={{
+              fontSize: "14px",
+              lineHeight: 1.65,
+              color: "var(--ocos-text)",
+              whiteSpace: "pre-wrap",
+              display: "-webkit-box",
+              WebkitLineClamp: 3,
+              WebkitBoxOrient: "vertical",
+              overflow: "hidden",
+            }}
+          >
+            {description}
+          </Text>
+        )}
+        {tags && tags.length > 0 && (
+          <Group gap={6} mt={4}>
+            {tags.map((tag) => (
+              <Tag key={tag.label} variant={tag.variant}>
+                {tag.label}
+              </Tag>
+            ))}
+          </Group>
+        )}
+      </Stack>
+    </Box>
+  );
+}
