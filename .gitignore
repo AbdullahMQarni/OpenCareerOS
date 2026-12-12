@@ -1,4 +1,7 @@
 target/
+/app/node_modules/
+/app/dist/
+/app/.npm-cache/
 /spikes/**/*.pdf
 /spikes/**/*.png
 /spikes/typst-pdf/.cargo-home/

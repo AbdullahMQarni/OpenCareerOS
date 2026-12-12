@@ -1,0 +1,19 @@
+[package]
+name = "opencareeros"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+description = "OpenCareerOS local-first career app"
+publish = false
+
+[lib]
+name = "opencareeros_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+career-core = { path = "../../crates/career-core" }
+serde = { version = "1", features = ["derive"] }
+tauri = { version = "~2.13.0", features = [] }

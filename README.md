@@ -66,17 +66,55 @@ The MVP order that the project follows:
 
 ## Build from source
 
-Not yet. There is no application scaffold, so there is nothing to build. See
-the spike directories under `spikes/` for their current state and notes.
+Install Rust stable (with `rustfmt` and `clippy`) and Node.js 24 or newer.
+Platform prerequisites are listed in the [Tauri guide](https://v2.tauri.app/start/prerequisites/):
 
-Once the app exists, expect to need:
+- **Windows:** MSVC Build Tools with the Desktop development with C++ workload
+  and WebView2 Runtime.
+- **Linux (Ubuntu/Debian):** `libwebkit2gtk-4.1-dev`,
+  `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, and build essentials.
+- **macOS:** Xcode Command Line Tools.
 
-- Rust stable (via `rustup`)
-- Node.js 24 or newer
-- **Windows:** MSVC Build Tools with the C++ workload
-- **Android:** Android SDK and NDK
-- **iOS:** macOS with Xcode (iOS builds cannot be produced on Windows or
-  Linux)
+From a fresh clone:
+
+```sh
+cd app
+npm ci
+npm run tauri dev
+```
+
+On first launch, the app creates an empty SQLite database in the OS app data directory under
+`io.github.opencareeros.app/opencareeros.db`. `career-core` applies migrations
+on startup. The About area shows the actual path and schema version. Arabic
+and English are available from the header; the language preference is saved
+on the device.
+
+Build a desktop debug binary without bundling:
+
+```sh
+cd app
+npm run tauri build -- --debug --no-bundle
+```
+
+Validation from the repository root:
+
+```sh
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cd app
+npm ci
+npm run lint
+npm run format:check
+npm run typecheck
+npm test
+npm run build
+```
+
+`npm run build` builds the frontend only. Rust artifacts and the desktop
+binary are in the root `target/` directory. Android and iOS project generation
+is deferred; no mobile SDK is required for desktop development. iOS requires
+macOS and Xcode when mobile builds are added.
 
 ## Contributing
 
