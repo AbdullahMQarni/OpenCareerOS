@@ -34,6 +34,10 @@ fn run_migrations(conn: &mut Connection) -> Result<()> {
     Ok(())
 }
 
+/// Section order for a new CV when the caller gives none.
+pub const DEFAULT_SECTION_ORDER: &str =
+    r#"["positions","achievements","projects","education","skills","certificates","languages"]"#;
+
 pub fn open_in_memory() -> Result<Db> {
     let mut conn = Connection::open_in_memory()?;
     apply_pragmas(&conn, false)?;
@@ -857,7 +861,7 @@ impl Db {
         let now = now_rfc3339_utc();
         let section_order = match &input.section_order {
             Some(v) => serde_json::to_string(v)?,
-            None => "[]".to_string(),
+            None => DEFAULT_SECTION_ORDER.to_string(),
         };
         self.conn.execute(
             "INSERT INTO cv_versions (id, name, language, template_id, section_order, preserve_diacritics, created_at, updated_at)
