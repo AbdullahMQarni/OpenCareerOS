@@ -1,5 +1,6 @@
 //! OpenCareerOS domain core: facts, CV overrides, and application snapshots.
 
+mod backup;
 mod db;
 mod error;
 mod facts;
@@ -9,11 +10,14 @@ mod rows;
 mod text;
 mod util;
 
+pub use backup::{ImportReport, EXPORT_FORMAT};
 pub use db::{open, open_in_memory, Db};
 pub use error::{Error, Result};
 pub use facts::json_merge;
 pub use models::{
-    Achievement, Application, CvItem, CvVersion, NewAchievement, NewApplication, NewCvVersion,
-    NewPosition, NewSkill, Position, ResolvedCv, ResolvedCvItem, Skill, UpdateCvItem,
+    Achievement, Application, Certificate, Contact, CvItem, CvVersion, Education, Language,
+    NewAchievement, NewApplication, NewCertificate, NewContact, NewCvVersion, NewEducation,
+    NewLanguage, NewPosition, NewProfile, NewProject, NewSkill, Position, Profile, Project,
+    ResolvedCv, ResolvedCvItem, Skill, UpdateCvItem,
 };
 pub use text::ats_text;

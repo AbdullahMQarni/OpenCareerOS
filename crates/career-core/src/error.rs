@@ -16,6 +16,13 @@ pub enum Error {
     UniqueViolation { detail: String },
     #[error("{0}")]
     InvalidInput(String),
+    #[error("invalid backup format: expected {expected}")]
+    InvalidBackupFormat { expected: String },
+    #[error("backup schema version {backup_version} is newer than supported {current_version}")]
+    UnsupportedBackupSchemaVersion {
+        backup_version: i64,
+        current_version: i64,
+    },
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

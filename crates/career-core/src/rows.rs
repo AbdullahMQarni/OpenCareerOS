@@ -1,9 +1,94 @@
 use rusqlite::Row;
 
-use crate::models::{Achievement, Application, CvItem, CvVersion, Position, Skill};
+use crate::models::{
+    Achievement, Application, Certificate, Contact, CvItem, CvVersion, Education, Language,
+    Position, Profile, Project, Skill,
+};
 
 fn opt_str(row: &Row<'_>, idx: &str) -> rusqlite::Result<Option<String>> {
     row.get::<_, Option<String>>(idx)
+}
+
+pub(crate) fn row_profile(row: &Row<'_>) -> rusqlite::Result<Profile> {
+    Ok(Profile {
+        id: row.get("id")?,
+        full_name: row.get("full_name")?,
+        headline: row.get("headline")?,
+        summary: row.get("summary")?,
+        location: row.get("location")?,
+        lang: opt_str(row, "lang")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        deleted_at: opt_str(row, "deleted_at")?,
+    })
+}
+
+pub(crate) fn row_contact(row: &Row<'_>) -> rusqlite::Result<Contact> {
+    Ok(Contact {
+        id: row.get("id")?,
+        kind: row.get("kind")?,
+        value: row.get("value")?,
+        label: row.get("label")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        deleted_at: opt_str(row, "deleted_at")?,
+    })
+}
+
+pub(crate) fn row_education(row: &Row<'_>) -> rusqlite::Result<Education> {
+    Ok(Education {
+        id: row.get("id")?,
+        institution: row.get("institution")?,
+        degree: row.get("degree")?,
+        field: row.get("field")?,
+        start_date: row.get("start_date")?,
+        end_date: row.get("end_date")?,
+        description: row.get("description")?,
+        lang: opt_str(row, "lang")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        deleted_at: opt_str(row, "deleted_at")?,
+    })
+}
+
+pub(crate) fn row_language(row: &Row<'_>) -> rusqlite::Result<Language> {
+    Ok(Language {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        proficiency: row.get("proficiency")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        deleted_at: opt_str(row, "deleted_at")?,
+    })
+}
+
+pub(crate) fn row_project(row: &Row<'_>) -> rusqlite::Result<Project> {
+    Ok(Project {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        description: row.get("description")?,
+        url: row.get("url")?,
+        start_date: row.get("start_date")?,
+        end_date: row.get("end_date")?,
+        position_id: opt_str(row, "position_id")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        deleted_at: opt_str(row, "deleted_at")?,
+    })
+}
+
+pub(crate) fn row_certificate(row: &Row<'_>) -> rusqlite::Result<Certificate> {
+    Ok(Certificate {
+        id: row.get("id")?,
+        name: row.get("name")?,
+        issuer: row.get("issuer")?,
+        issued_on: row.get("issued_on")?,
+        expires_on: row.get("expires_on")?,
+        credential_url: row.get("credential_url")?,
+        created_at: row.get("created_at")?,
+        updated_at: row.get("updated_at")?,
+        deleted_at: opt_str(row, "deleted_at")?,
+    })
 }
 
 pub(crate) fn row_position(row: &Row<'_>) -> rusqlite::Result<Position> {

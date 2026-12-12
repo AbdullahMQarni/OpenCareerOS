@@ -1,6 +1,82 @@
 use serde::{Deserialize, Serialize};
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Profile {
+    pub id: String,
+    pub full_name: String,
+    pub headline: String,
+    pub summary: String,
+    pub location: String,
+    pub lang: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Contact {
+    pub id: String,
+    pub kind: String,
+    pub value: String,
+    pub label: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Education {
+    pub id: String,
+    pub institution: String,
+    pub degree: String,
+    pub field: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub description: String,
+    pub lang: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Language {
+    pub id: String,
+    pub name: String,
+    pub proficiency: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Project {
+    pub id: String,
+    pub name: String,
+    pub description: String,
+    pub url: String,
+    pub start_date: String,
+    pub end_date: String,
+    pub position_id: Option<String>,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
+pub struct Certificate {
+    pub id: String,
+    pub name: String,
+    pub issuer: String,
+    pub issued_on: String,
+    pub expires_on: String,
+    pub credential_url: String,
+    pub created_at: String,
+    pub updated_at: String,
+    pub deleted_at: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Position {
     pub id: String,
     pub title: String,
@@ -103,6 +179,58 @@ pub struct ResolvedCvItem {
 }
 
 /// Input for creating/updating entities (id/timestamps optional on create).
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct NewProfile {
+    pub full_name: Option<String>,
+    pub headline: Option<String>,
+    pub summary: Option<String>,
+    pub location: Option<String>,
+    pub lang: Option<String>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct NewContact {
+    pub kind: String,
+    pub value: String,
+    pub label: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct NewEducation {
+    pub institution: String,
+    pub degree: Option<String>,
+    pub field: Option<String>,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub description: Option<String>,
+    pub lang: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct NewLanguage {
+    pub name: String,
+    pub proficiency: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct NewProject {
+    pub name: String,
+    pub description: Option<String>,
+    pub url: Option<String>,
+    pub start_date: Option<String>,
+    pub end_date: Option<String>,
+    pub position_id: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+pub struct NewCertificate {
+    pub name: String,
+    pub issuer: Option<String>,
+    pub issued_on: Option<String>,
+    pub expires_on: Option<String>,
+    pub credential_url: Option<String>,
+}
+
 #[derive(Debug, Clone, Default, Serialize, Deserialize)]
 pub struct NewPosition {
     pub title: String,

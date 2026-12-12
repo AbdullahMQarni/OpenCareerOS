@@ -6,11 +6,14 @@ use crate::error::{Error, Result};
 use crate::facts::{fact_exists, json_merge, load_fact_json};
 use crate::migrate::migrations;
 use crate::models::{
-    Achievement, Application, CvItem, CvVersion, NewAchievement, NewApplication, NewCvVersion,
-    NewPosition, NewSkill, Position, ResolvedCv, ResolvedCvItem, Skill, UpdateCvItem,
+    Achievement, Application, Certificate, Contact, CvItem, CvVersion, Education, Language,
+    NewAchievement, NewApplication, NewCertificate, NewContact, NewCvVersion, NewEducation,
+    NewLanguage, NewPosition, NewProfile, NewProject, NewSkill, Position, Profile, Project,
+    ResolvedCv, ResolvedCvItem, Skill, UpdateCvItem,
 };
 use crate::rows::{
-    row_achievement, row_application, row_cv_item, row_cv_version, row_position, row_skill,
+    row_achievement, row_application, row_certificate, row_contact, row_cv_item, row_cv_version,
+    row_education, row_language, row_position, row_profile, row_project, row_skill,
 };
 use crate::util::{new_id, now_rfc3339_utc};
 
@@ -48,6 +51,515 @@ pub fn open(path: &Path) -> Result<Db> {
 impl Db {
     pub fn connection(&self) -> &Connection {
         &self.conn
+    }
+
+    // --- Profile (single row) ---
+
+    pub fn get_profile(&self) -> Result<Option<Profile>> {
+        self.conn
+            .query_row(
+                "SELECT * FROM profile WHERE deleted_at IS NULL LIMIT 1",
+                [],
+                row_profile,
+            )
+            .optional()
+            .map_err(Into::into)
+    }
+
+    pub fn upsert_profile(&self, input: &NewProfile) -> Result<Profile> {
+        let now = now_rfc3339_utc();
+        if let Some(existing) = self.get_profile()? {
+            let n = self.conn.execute(
+                "UPDATE profile SET full_name = ?2, headline = ?3, summary = ?4, location = ?5,
+                 lang = ?6, updated_at = ?7
+                 WHERE id = ?1 AND deleted_at IS NULL",
+                params![
+                    existing.id,
+                    input.full_name.as_deref().unwrap_or(""),
+                    input.headline.as_deref().unwrap_or(""),
+                    input.summary.as_deref().unwrap_or(""),
+                    input.location.as_deref().unwrap_or(""),
+                    input.lang,
+                    now,
+                ],
+            )?;
+            if n == 0 {
+                return Err(Error::NotFound {
+                    entity: "profile",
+                    id: existing.id,
+                });
+            }
+            self.conn
+                .query_row(
+                    "SELECT * FROM profile WHERE id = ?1",
+                    params![existing.id],
+                    row_profile,
+                )
+                .map_err(Into::into)
+        } else {
+            let id = new_id();
+            self.conn.execute(
+                "INSERT INTO profile (id, full_name, headline, summary, location, lang, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+                params![
+                    id,
+                    input.full_name.as_deref().unwrap_or(""),
+                    input.headline.as_deref().unwrap_or(""),
+                    input.summary.as_deref().unwrap_or(""),
+                    input.location.as_deref().unwrap_or(""),
+                    input.lang,
+                    now,
+                    now,
+                ],
+            )?;
+            self.conn
+                .query_row(
+                    "SELECT * FROM profile WHERE id = ?1",
+                    params![id],
+                    row_profile,
+                )
+                .map_err(Into::into)
+        }
+    }
+
+    // --- Contacts ---
+
+    pub fn create_contact(&self, input: &NewContact) -> Result<Contact> {
+        let id = new_id();
+        let now = now_rfc3339_utc();
+        self.conn.execute(
+            "INSERT INTO contacts (id, kind, value, label, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6)",
+            params![
+                id,
+                input.kind,
+                input.value,
+                input.label.as_deref().unwrap_or(""),
+                now,
+                now,
+            ],
+        )?;
+        self.get_contact(&id)
+    }
+
+    pub fn get_contact(&self, id: &str) -> Result<Contact> {
+        self.conn
+            .query_row(
+                "SELECT * FROM contacts WHERE id = ?1 AND deleted_at IS NULL",
+                params![id],
+                row_contact,
+            )
+            .optional()?
+            .ok_or_else(|| Error::NotFound {
+                entity: "contacts",
+                id: id.to_string(),
+            })
+    }
+
+    pub fn update_contact(&self, id: &str, input: &NewContact) -> Result<Contact> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE contacts SET kind = ?2, value = ?3, label = ?4, updated_at = ?5
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![
+                id,
+                input.kind,
+                input.value,
+                input.label.as_deref().unwrap_or(""),
+                now,
+            ],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "contacts",
+                id: id.to_string(),
+            });
+        }
+        self.get_contact(id)
+    }
+
+    pub fn soft_delete_contact(&self, id: &str) -> Result<()> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE contacts SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "contacts",
+                id: id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn list_contacts(&self) -> Result<Vec<Contact>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT * FROM contacts WHERE deleted_at IS NULL ORDER BY kind ASC, value ASC",
+        )?;
+        let rows = stmt.query_map([], row_contact)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    // --- Education ---
+
+    pub fn create_education(&self, input: &NewEducation) -> Result<Education> {
+        let id = new_id();
+        let now = now_rfc3339_utc();
+        self.conn.execute(
+            "INSERT INTO education (id, institution, degree, field, start_date, end_date, description, lang, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+            params![
+                id,
+                input.institution,
+                input.degree.as_deref().unwrap_or(""),
+                input.field.as_deref().unwrap_or(""),
+                input.start_date.as_deref().unwrap_or(""),
+                input.end_date.as_deref().unwrap_or(""),
+                input.description.as_deref().unwrap_or(""),
+                input.lang,
+                now,
+                now,
+            ],
+        )?;
+        self.get_education(&id)
+    }
+
+    pub fn get_education(&self, id: &str) -> Result<Education> {
+        self.conn
+            .query_row(
+                "SELECT * FROM education WHERE id = ?1 AND deleted_at IS NULL",
+                params![id],
+                row_education,
+            )
+            .optional()?
+            .ok_or_else(|| Error::NotFound {
+                entity: "education",
+                id: id.to_string(),
+            })
+    }
+
+    pub fn update_education(&self, id: &str, input: &NewEducation) -> Result<Education> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE education SET institution = ?2, degree = ?3, field = ?4, start_date = ?5,
+             end_date = ?6, description = ?7, lang = ?8, updated_at = ?9
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![
+                id,
+                input.institution,
+                input.degree.as_deref().unwrap_or(""),
+                input.field.as_deref().unwrap_or(""),
+                input.start_date.as_deref().unwrap_or(""),
+                input.end_date.as_deref().unwrap_or(""),
+                input.description.as_deref().unwrap_or(""),
+                input.lang,
+                now,
+            ],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "education",
+                id: id.to_string(),
+            });
+        }
+        self.get_education(id)
+    }
+
+    pub fn soft_delete_education(&self, id: &str) -> Result<()> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE education SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "education",
+                id: id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn list_education(&self) -> Result<Vec<Education>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT * FROM education WHERE deleted_at IS NULL ORDER BY start_date DESC, institution ASC",
+        )?;
+        let rows = stmt.query_map([], row_education)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    // --- Languages ---
+
+    pub fn create_language(&self, input: &NewLanguage) -> Result<Language> {
+        let id = new_id();
+        let now = now_rfc3339_utc();
+        self.conn.execute(
+            "INSERT INTO languages (id, name, proficiency, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5)",
+            params![
+                id,
+                input.name,
+                input.proficiency.as_deref().unwrap_or(""),
+                now,
+                now,
+            ],
+        )?;
+        self.get_language(&id)
+    }
+
+    pub fn get_language(&self, id: &str) -> Result<Language> {
+        self.conn
+            .query_row(
+                "SELECT * FROM languages WHERE id = ?1 AND deleted_at IS NULL",
+                params![id],
+                row_language,
+            )
+            .optional()?
+            .ok_or_else(|| Error::NotFound {
+                entity: "languages",
+                id: id.to_string(),
+            })
+    }
+
+    pub fn update_language(&self, id: &str, input: &NewLanguage) -> Result<Language> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE languages SET name = ?2, proficiency = ?3, updated_at = ?4
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![
+                id,
+                input.name,
+                input.proficiency.as_deref().unwrap_or(""),
+                now,
+            ],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "languages",
+                id: id.to_string(),
+            });
+        }
+        self.get_language(id)
+    }
+
+    pub fn soft_delete_language(&self, id: &str) -> Result<()> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE languages SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "languages",
+                id: id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn list_languages(&self) -> Result<Vec<Language>> {
+        let mut stmt = self
+            .conn
+            .prepare("SELECT * FROM languages WHERE deleted_at IS NULL ORDER BY name ASC")?;
+        let rows = stmt.query_map([], row_language)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    // --- Projects ---
+
+    pub fn create_project(&self, input: &NewProject) -> Result<Project> {
+        if let Some(pid) = &input.position_id {
+            self.get_position(pid)?;
+        }
+        let id = new_id();
+        let now = now_rfc3339_utc();
+        self.conn.execute(
+            "INSERT INTO projects (id, name, description, url, start_date, end_date, position_id, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
+            params![
+                id,
+                input.name,
+                input.description.as_deref().unwrap_or(""),
+                input.url.as_deref().unwrap_or(""),
+                input.start_date.as_deref().unwrap_or(""),
+                input.end_date.as_deref().unwrap_or(""),
+                input.position_id,
+                now,
+                now,
+            ],
+        )?;
+        self.get_project(&id)
+    }
+
+    pub fn get_project(&self, id: &str) -> Result<Project> {
+        self.conn
+            .query_row(
+                "SELECT * FROM projects WHERE id = ?1 AND deleted_at IS NULL",
+                params![id],
+                row_project,
+            )
+            .optional()?
+            .ok_or_else(|| Error::NotFound {
+                entity: "projects",
+                id: id.to_string(),
+            })
+    }
+
+    pub fn update_project(&self, id: &str, input: &NewProject) -> Result<Project> {
+        if let Some(pid) = &input.position_id {
+            self.get_position(pid)?;
+        }
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE projects SET name = ?2, description = ?3, url = ?4, start_date = ?5,
+             end_date = ?6, position_id = ?7, updated_at = ?8
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![
+                id,
+                input.name,
+                input.description.as_deref().unwrap_or(""),
+                input.url.as_deref().unwrap_or(""),
+                input.start_date.as_deref().unwrap_or(""),
+                input.end_date.as_deref().unwrap_or(""),
+                input.position_id,
+                now,
+            ],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "projects",
+                id: id.to_string(),
+            });
+        }
+        self.get_project(id)
+    }
+
+    pub fn soft_delete_project(&self, id: &str) -> Result<()> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE projects SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "projects",
+                id: id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn list_projects(&self) -> Result<Vec<Project>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT * FROM projects WHERE deleted_at IS NULL ORDER BY start_date DESC, name ASC",
+        )?;
+        let rows = stmt.query_map([], row_project)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
+    }
+
+    // --- Certificates ---
+
+    pub fn create_certificate(&self, input: &NewCertificate) -> Result<Certificate> {
+        let id = new_id();
+        let now = now_rfc3339_utc();
+        self.conn.execute(
+            "INSERT INTO certificates (id, name, issuer, issued_on, expires_on, credential_url, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            params![
+                id,
+                input.name,
+                input.issuer.as_deref().unwrap_or(""),
+                input.issued_on.as_deref().unwrap_or(""),
+                input.expires_on.as_deref().unwrap_or(""),
+                input.credential_url.as_deref().unwrap_or(""),
+                now,
+                now,
+            ],
+        )?;
+        self.get_certificate(&id)
+    }
+
+    pub fn get_certificate(&self, id: &str) -> Result<Certificate> {
+        self.conn
+            .query_row(
+                "SELECT * FROM certificates WHERE id = ?1 AND deleted_at IS NULL",
+                params![id],
+                row_certificate,
+            )
+            .optional()?
+            .ok_or_else(|| Error::NotFound {
+                entity: "certificates",
+                id: id.to_string(),
+            })
+    }
+
+    pub fn update_certificate(&self, id: &str, input: &NewCertificate) -> Result<Certificate> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE certificates SET name = ?2, issuer = ?3, issued_on = ?4, expires_on = ?5,
+             credential_url = ?6, updated_at = ?7
+             WHERE id = ?1 AND deleted_at IS NULL",
+            params![
+                id,
+                input.name,
+                input.issuer.as_deref().unwrap_or(""),
+                input.issued_on.as_deref().unwrap_or(""),
+                input.expires_on.as_deref().unwrap_or(""),
+                input.credential_url.as_deref().unwrap_or(""),
+                now,
+            ],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "certificates",
+                id: id.to_string(),
+            });
+        }
+        self.get_certificate(id)
+    }
+
+    pub fn soft_delete_certificate(&self, id: &str) -> Result<()> {
+        let now = now_rfc3339_utc();
+        let n = self.conn.execute(
+            "UPDATE certificates SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            params![id, now],
+        )?;
+        if n == 0 {
+            return Err(Error::NotFound {
+                entity: "certificates",
+                id: id.to_string(),
+            });
+        }
+        Ok(())
+    }
+
+    pub fn list_certificates(&self) -> Result<Vec<Certificate>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT * FROM certificates WHERE deleted_at IS NULL ORDER BY issued_on DESC, name ASC",
+        )?;
+        let rows = stmt.query_map([], row_certificate)?;
+        let mut out = Vec::new();
+        for r in rows {
+            out.push(r?);
+        }
+        Ok(out)
     }
 
     // --- Positions ---
@@ -233,6 +745,16 @@ impl Db {
         self.conn.execute(
             "INSERT INTO position_skills (position_id, skill_id) VALUES (?1, ?2)",
             params![position_id, skill_id],
+        )?;
+        Ok(())
+    }
+
+    pub fn link_project_skill(&self, project_id: &str, skill_id: &str) -> Result<()> {
+        self.get_project(project_id)?;
+        self.get_skill(skill_id)?;
+        self.conn.execute(
+            "INSERT INTO project_skills (project_id, skill_id) VALUES (?1, ?2)",
+            params![project_id, skill_id],
         )?;
         Ok(())
     }
