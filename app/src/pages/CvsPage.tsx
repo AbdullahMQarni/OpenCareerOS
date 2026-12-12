@@ -21,19 +21,19 @@ import {
   type CvFactType,
   type CvItem,
   type CvVersion,
-  type KbEntity,
-  type ResolvedCv,
   cvCreate,
   cvExportPdf,
   cvItemAdd,
   cvItemDelete,
   cvItemSetOverride,
-  cvItemUpdate,
   cvItems,
+  cvItemUpdate,
   cvList,
   cvResolve,
   cvUpdate,
+  type KbEntity,
   kbList,
+  type ResolvedCv,
 } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Hero } from "../components/Hero";

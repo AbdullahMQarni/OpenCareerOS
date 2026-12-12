@@ -753,6 +753,40 @@ impl Db {
         Ok(())
     }
 
+    /// All (position_id, skill_id) links whose position and skill are not soft-deleted.
+    pub fn list_position_skill_links(&self) -> Result<Vec<(String, String)>> {
+        let mut stmt = self.conn.prepare(
+            "SELECT ps.position_id, ps.skill_id FROM position_skills ps
+             JOIN positions p ON p.id = ps.position_id AND p.deleted_at IS NULL
+             JOIN skills s ON s.id = ps.skill_id AND s.deleted_at IS NULL
+             ORDER BY ps.position_id, s.name",
+        )?;
+        let rows = stmt.query_map([], |r| Ok((r.get(0)?, r.get(1)?)))?;
+        rows.collect::<rusqlite::Result<Vec<_>>>()
+            .map_err(Into::into)
+    }
+
+    /// Replace the skill set of a position in one transaction.
+    pub fn set_position_skills(&self, position_id: &str, skill_ids: &[String]) -> Result<()> {
+        self.get_position(position_id)?;
+        for id in skill_ids {
+            self.get_skill(id)?;
+        }
+        let tx = self.conn.unchecked_transaction()?;
+        tx.execute(
+            "DELETE FROM position_skills WHERE position_id = ?1",
+            params![position_id],
+        )?;
+        for id in skill_ids {
+            tx.execute(
+                "INSERT OR IGNORE INTO position_skills (position_id, skill_id) VALUES (?1, ?2)",
+                params![position_id, id],
+            )?;
+        }
+        tx.commit()?;
+        Ok(())
+    }
+
     pub fn link_project_skill(&self, project_id: &str, skill_id: &str) -> Result<()> {
         self.get_project(project_id)?;
         self.get_skill(skill_id)?;

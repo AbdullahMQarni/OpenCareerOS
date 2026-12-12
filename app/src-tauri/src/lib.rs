@@ -205,6 +205,43 @@ fn kb_delete(state: State<'_, DbState>, entity: String, id: String) -> Result<()
     }
 }
 
+#[derive(serde::Serialize)]
+struct PositionSkillLink {
+    position_id: String,
+    skill_id: String,
+}
+
+#[tauri::command]
+fn position_skill_links(state: State<'_, DbState>) -> Result<Vec<PositionSkillLink>, String> {
+    let links = state
+        .db
+        .lock()
+        .map_err(|e| e.to_string())?
+        .list_position_skill_links()
+        .map_err(|e| e.to_string())?;
+    Ok(links
+        .into_iter()
+        .map(|(position_id, skill_id)| PositionSkillLink {
+            position_id,
+            skill_id,
+        })
+        .collect())
+}
+
+#[tauri::command]
+fn set_position_skills(
+    state: State<'_, DbState>,
+    position_id: String,
+    skill_ids: Vec<String>,
+) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .map_err(|e| e.to_string())?
+        .set_position_skills(&position_id, &skill_ids)
+        .map_err(|e| e.to_string())
+}
+
 #[tauri::command]
 fn link_position_skill(
     state: State<'_, DbState>,
@@ -482,6 +519,8 @@ pub fn run() {
             kb_update,
             kb_delete,
             link_position_skill,
+            position_skill_links,
+            set_position_skills,
             profile_get,
             profile_upsert,
             cv_list,

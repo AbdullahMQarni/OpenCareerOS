@@ -7,11 +7,11 @@ import {
   type Education,
   getProfile,
   kbList,
-  type Language as SpokenLanguage,
   type Position,
   type Profile,
   type Project,
   type Skill,
+  type Language as SpokenLanguage,
 } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Hero } from "../components/Hero";

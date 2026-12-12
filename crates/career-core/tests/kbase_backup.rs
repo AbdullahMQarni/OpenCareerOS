@@ -247,3 +247,38 @@ fn import_rejects_future_schema_version_without_mutating_data() {
     let after = db.export_json().unwrap();
     assert_eq!(strip_exported_at(before), strip_exported_at(after));
 }
+
+#[test]
+fn set_position_skills_replaces_links() {
+    let db = career_core::open_in_memory().unwrap();
+    let pos = db
+        .create_position(&career_core::NewPosition {
+            title: "PM".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    let mk = |n: &str| {
+        db.create_skill(&career_core::NewSkill {
+            name: n.into(),
+            ..Default::default()
+        })
+        .unwrap()
+        .id
+    };
+    let (a, b, c) = (mk("A"), mk("B"), mk("C"));
+    db.set_position_skills(&pos.id, &[a.clone(), b.clone()])
+        .unwrap();
+    db.set_position_skills(&pos.id, &[b.clone(), c.clone(), c.clone()])
+        .unwrap();
+    let links = db.list_position_skill_links().unwrap();
+    assert_eq!(
+        links,
+        vec![(pos.id.clone(), b), (pos.id.clone(), c.clone())]
+    );
+    db.soft_delete_skill(&c).unwrap();
+    assert_eq!(db.list_position_skill_links().unwrap().len(), 1);
+    assert!(db
+        .set_position_skills(&pos.id, &["missing".into()])
+        .is_err());
+    assert_eq!(db.list_position_skill_links().unwrap().len(), 1);
+}

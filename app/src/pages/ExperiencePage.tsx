@@ -19,9 +19,10 @@ import {
   kbDelete,
   kbList,
   kbUpdate,
-  linkPositionSkill,
   type Position,
+  positionSkillLinks,
   type Skill,
+  setPositionSkills,
 } from "../api";
 import { CardActions } from "../components/CardActions";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -77,9 +78,9 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
   const [selectedSkillIds, setSelectedSkillIds] = useState<string[]>([]);
   const [linkingSkills, setLinkingSkills] = useState(false);
   const [linkError, setLinkError] = useState<string | null>(null);
-  const [sessionLinkedSkills, setSessionLinkedSkills] = useState<
-    Record<string, string[]>
-  >({});
+  const [linkedSkills, setLinkedSkills] = useState<Record<string, string[]>>(
+    {},
+  );
 
   // Confirm delete state
   const [deleteTarget, setDeleteTarget] = useState<DeleteTarget | null>(null);
@@ -116,14 +117,18 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
     setLoading(true);
     setLoadError(null);
     try {
-      const [posRows, achRows, skillRows] = await Promise.all([
+      const [posRows, achRows, skillRows, links] = await Promise.all([
         kbList("positions"),
         kbList("achievements"),
         kbList("skills"),
+        positionSkillLinks(),
       ]);
       setPositions(posRows);
       setAchievements(achRows);
       setSkills(skillRows);
+      const linked: Record<string, string[]> = {};
+      for (const l of links) (linked[l.position_id] ??= []).push(l.skill_id);
+      setLinkedSkills(linked);
     } catch (err) {
       setLoadError(extractErrorMessage(err, t("loadError")));
     } finally {
@@ -256,25 +261,20 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
 
   const openLinkSkills = (pos: Position) => {
     setLinkModalPosition(pos);
-    setSelectedSkillIds(sessionLinkedSkills[pos.id] ?? []);
+    setSelectedSkillIds(linkedSkills[pos.id] ?? []);
     setLinkError(null);
   };
 
   const handleLinkSkills = async () => {
-    if (!linkModalPosition || selectedSkillIds.length === 0) return;
+    if (!linkModalPosition) return;
     setLinkingSkills(true);
     setLinkError(null);
     try {
-      await Promise.all(
-        selectedSkillIds.map((skillId) =>
-          linkPositionSkill(linkModalPosition.id, skillId),
-        ),
-      );
-      setSessionLinkedSkills((prev) => {
-        const existing = new Set(prev[linkModalPosition.id] ?? []);
-        for (const id of selectedSkillIds) existing.add(id);
-        return { ...prev, [linkModalPosition.id]: Array.from(existing) };
-      });
+      await setPositionSkills(linkModalPosition.id, selectedSkillIds);
+      setLinkedSkills((prev) => ({
+        ...prev,
+        [linkModalPosition.id]: [...selectedSkillIds],
+      }));
       setLinkModalPosition(null);
     } catch (err) {
       setLinkError(extractErrorMessage(err, t("kb.common.saveError")));
@@ -326,7 +326,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
         : undefined;
 
     const posAchievements = achievementsByPosition.get(position.id) ?? [];
-    const linkedIds = sessionLinkedSkills[position.id] ?? [];
+    const linkedIds = linkedSkills[position.id] ?? [];
 
     return (
       <RecordCard
@@ -621,7 +621,6 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
             <Button
               type="button"
               loading={linkingSkills}
-              disabled={selectedSkillIds.length === 0}
               onClick={() => void handleLinkSkills()}
             >
               {t("kb.experience.linkSkillsSave")}

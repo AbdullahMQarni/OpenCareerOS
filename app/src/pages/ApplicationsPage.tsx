@@ -20,8 +20,8 @@ import { useTranslation } from "react-i18next";
 import {
   type Application,
   type ApplicationStatus,
-  type CvVersion,
   applicationSnapshot,
+  type CvVersion,
   cvList,
   kbCreate,
   kbDelete,

@@ -146,6 +146,16 @@ export const kbUpdate = <E extends KbEntity>(
 export const kbDelete = (entity: KbEntity, id: string) =>
   invoke<void>("kb_delete", { entity, id });
 
+export interface PositionSkillLink {
+  position_id: string;
+  skill_id: string;
+}
+/** All position→skill links (soft-deleted rows excluded). */
+export const positionSkillLinks = () =>
+  invoke<PositionSkillLink[]>("position_skill_links");
+/** Replace a position's skills with exactly this set. */
+export const setPositionSkills = (positionId: string, skillIds: string[]) =>
+  invoke<void>("set_position_skills", { positionId, skillIds });
 export const linkPositionSkill = (positionId: string, skillId: string) =>
   invoke<void>("link_position_skill", { positionId, skillId });
 
