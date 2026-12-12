@@ -1,0 +1,7 @@
+target/
+/spikes/**/*.pdf
+/spikes/**/*.png
+/spikes/typst-pdf/.cargo-home/
+/spikes/typst-pdf/.cargo/
+/spikes/typst-pdf/.tools/
+/spikes/typst-pdf/out/

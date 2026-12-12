@@ -1,0 +1,97 @@
+{
+  "pdf": "D:\\01 Project\\OpenCareerOS\\spikes\\typst-pdf\\out\\cv-ar-lang-en.pdf",
+  "extractor": "D:\\01 Project\\OpenCareerOS\\spikes\\typst-pdf/.tools/poppler/poppler-26.09.0/Library/bin/pdftotext.exe",
+  "normalization": "whitespace + bidi controls only",
+  "passed": 9,
+  "total": 12,
+  "results": [
+    {
+      "phrase": "سارة عبدالله المنصور",
+      "pass": true,
+      "status": "found",
+      "extracted": "سارة عبدالله المنصور"
+    },
+    {
+      "phrase": "Sara Abdullah Almansour",
+      "pass": true,
+      "status": "found",
+      "extracted": "Sara Abdullah Almansour"
+    },
+    {
+      "phrase": "طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        "‫حلواًل ال ُتُتعِّطِّط ل العمل بإذن الله‪.‬‬",
+        "‫أخصائية عمليات رقمية بخربة يف تحسني إجراءات العمل وإعداد التقارير باللغتني العربية واإلنجلزيية‪ .‬هذه سرية لشخصية خيالية‬",
+        "‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‪.‬‬"
+      ]
+    },
+    {
+      "phrase": "حسّنتُ الإدارة والتواصل مع العملاء.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        "‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‪.‬‬",
+        "‫أخصائية عمليات رقمية بخربة يف تحسني إجراءات العمل وإعداد التقارير باللغتني العربية واإلنجلزيية‪ .‬هذه سرية لشخصية خيالية‬",
+        "‫عملت لدى ‪ Digital Age‬خالل ‪ 2021–2024‬وحققت نمًوًو ا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو‬"
+      ]
+    },
+    {
+      "phrase": "عملت لدى Digital Age خلال 2021–2024 وحققت نموًا بنسبة 35%.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        "‫عملت لدى ‪ Digital Age‬خالل ‪ 2021–2024‬وحققت نمًوًو ا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو‬",
+        "‫أخصائية عمليات رقمية بخربة يف تحسني إجراءات العمل وإعداد التقارير باللغتني العربية واإلنجلزيية‪ .‬هذه سرية لشخصية خيالية‬",
+        "‫‪ ،+966 5x xxx xxxx‬والموقع ‪.https://example.com‬‬"
+      ]
+    },
+    {
+      "phrase": "https://example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "https://example.com"
+    },
+    {
+      "phrase": "sara@example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "sara@example.com"
+    },
+    {
+      "phrase": "+966 5x xxx xxxx",
+      "pass": true,
+      "status": "found",
+      "extracted": "+966 5x xxx xxxx"
+    },
+    {
+      "phrase": "2021–2024",
+      "pass": true,
+      "status": "found",
+      "extracted": "2021–2024"
+    },
+    {
+      "phrase": "35%",
+      "pass": true,
+      "status": "found",
+      "extracted": "35%"
+    },
+    {
+      "phrase": "Built bilingual reporting workflows.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Built bilingual reporting workflows."
+    },
+    {
+      "phrase": "Reduced manual reporting time by 35%.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Reduced manual reporting time by 35%."
+    }
+  ],
+  "exact_extracted_output": "‫سارة عبدالله المنصور‬\r\n‫‪Sara Abdullah Almansour‬‬\r\n‫أخصائية عمليات رقمية‬\r\n\r\n‫‪sara@example.com‬‬\r\n‫‪+966 5x xxx xxxx‬‬\r\n‫‪https://example.com‬‬\r\n‫جدة‪ ،‬المملكة العربية السعودية‬\r\n\r\n‫الملخص المهين‬\r\n‫أخصائية عمليات رقمية بخربة يف تحسني إجراءات العمل وإعداد التقارير باللغتني العربية واإلنجلزيية‪ .‬هذه سرية لشخصية خيالية‬\r\n‫الختبار العرض واالستخراج‪.‬‬\r\n\r\n‫الخربة المهنية‬\r\n‫أخصائية عمليات رقمية‬\r\n‫عملت لدى ‪ Digital Age‬خالل ‪ 2021–2024‬وحققت نمًوًو ا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو‬\r\n‫‪ ،+966 5x xxx xxxx‬والموقع ‪.https://example.com‬‬\r\n\r\n‫إنجازات بالعربية‬\r\n\r\n‫اًل‬\r\n‫• طّوّو رُتُت‬\r\n‫حلواًل ال ُتُتعِّطِّط ل العمل بإذن الله‪.‬‬\r\n‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‪.‬‬\r\n‫ًف‬\r\n‫موظًفا‪.‬‬\r\n‫• أعددُتُت تقارير شهرية لفريق من ‪12‬‬\r\n\r\n‫‪English achievements‬‬\r\n‫‪• Built bilingual reporting workflows.‬‬\r\n‫‪• Improved delivery quality across 12 teams.‬‬\r\n‫‪• Reduced manual reporting time by 35%.‬‬\r\n\r\n‫التعليم‬\r\n‫بكالوريوس نظم المعلومات‪ ،‬جامعة افرتاضية‪2020 ،‬‬\r\n\r\n‫المهارات‬\r\n‫تحليل البيانات‪ ،‬إدارة المشاريع‪ ،‬العربية واإلنجلزيية‬\r\n\r\n‫‪2021–2024‬‬\r\n\r\n\f"
+}

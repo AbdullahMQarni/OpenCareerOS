@@ -1,0 +1,8 @@
+world_setup_ms=6.185
+pages=1 cold_compile_ms=11.154 pdf_export_ms=8.116 png_render_encode_ms=34.858
+warm_1_compile_ms=1.275 compile_export_preview_ms=38.731
+warm_2_compile_ms=1.163 compile_export_preview_ms=35.568
+warm_3_compile_ms=1.276 compile_export_preview_ms=35.716
+warm_4_compile_ms=1.141 compile_export_preview_ms=36.385
+warm_5_compile_ms=1.256 compile_export_preview_ms=30.863
+warm_min_ms=1.141 warm_avg_ms=1.223 warm_pipeline_min_ms=30.863 warm_pipeline_avg_ms=35.453

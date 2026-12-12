@@ -20,6 +20,16 @@ Debated by Claude (orchestrator), Codex `gpt-6-astra`, and Antigravity `Gemini 4
 2. Warm preview < 500 ms.
 3. Android build on Windows with `rusqlite` bundled + PDF share. iOS needs macOS (CI or Mac) — not a local promise.
 
+## Spike #3 result (2026-12-12) — Typst locked, with gate
+
+Evidence: `spikes/typst-pdf/` (typst 0.15.1). Warm compile ~1 ms, compile+PDF+PNG ~35 ms. Visual Arabic correct.
+Text extraction (Poppler): **with harakat** Arabic letters/marks are duplicated and reordered (typst/typst#4225) — no font/lang mitigation fixed it. **Without harakat** 11/12 phrases extract exactly. Control: Edge print-to-PDF also shuffles marks and reverses `2021–2024`, so webview printing is not better.
+
+Decision (Claude + Codex `gpt-6-astra`): keep Typst behind a replaceable renderer.
+- Default export strips U+064B–U+0652 and U+0670 (shadda included) from **all rendered text, template literals too**. Stored facts keep originals.
+- Per-CV `preserve_diacritics` toggle, labelled as hurting ATS extraction.
+- CI gate before release: AR/EN fixtures (each mark, stacked marks, lam-alef, mixed runs, 2 pages, multiple jobs), 100% match vs. independently written expected text in pinned Poppler **and** PDF.js, asserting order and employer–title–date association, not just substrings. Failure → investigate an ActualText patch to Typst.
+
 ## Data model amendments (from debate)
 
 - UUIDv7 primary keys + `updated_at` + `deleted_at` tombstones from day 1 (future sync).

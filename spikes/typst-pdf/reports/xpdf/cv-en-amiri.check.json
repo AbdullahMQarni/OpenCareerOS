@@ -1,0 +1,97 @@
+{
+  "pdf": "out/cv-en-amiri.pdf",
+  "extractor": "C:/Program Files/Git/mingw64/bin/pdftotext.exe",
+  "normalization": "whitespace + bidi controls only",
+  "passed": 9,
+  "total": 12,
+  "results": [
+    {
+      "phrase": "سارة عبدالله المنصور",
+      "pass": true,
+      "status": "found",
+      "extracted": "سارة عبدالله المنصور"
+    },
+    {
+      "phrase": "Sara Abdullah Almansour",
+      "pass": true,
+      "status": "found",
+      "extracted": "Sara Abdullah Almansour"
+    },
+    {
+      "phrase": "طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.",
+      "pass": false,
+      "status": "found-but-reordered",
+      "extracted": ".‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‬",
+      "candidate_lines": [
+        ".‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‬",
+        ".‫• حّسنُت الإدارة والتواصل مع العملاء‬",
+        ".‫ موظًفا‬12 ‫• أعددُت تقارير شهر ية لفر يق من‬"
+      ]
+    },
+    {
+      "phrase": "حسّنتُ الإدارة والتواصل مع العملاء.",
+      "pass": false,
+      "status": "found-but-reordered",
+      "extracted": ".‫• حّسنُت الإدارة والتواصل مع العملاء‬",
+      "candidate_lines": [
+        ".‫• حّسنُت الإدارة والتواصل مع العملاء‬",
+        "‫ والموقع‬،+966 5x xxx xxxx ‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com",
+        ".‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‬"
+      ]
+    },
+    {
+      "phrase": "عملت لدى Digital Age خلال 2021–2024 وحققت نموًا بنسبة 35%.",
+      "pass": false,
+      "status": "found-but-reordered",
+      "extracted": "‫ والموقع‬،+966 5x xxx xxxx ‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com",
+      "candidate_lines": [
+        "‫ والموقع‬،+966 5x xxx xxxx ‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com",
+        ".‫ موظًفا‬12 ‫• أعددُت تقارير شهر ية لفر يق من‬",
+        ".‫• حّسنُت الإدارة والتواصل مع العملاء‬"
+      ]
+    },
+    {
+      "phrase": "https://example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "https://example.com"
+    },
+    {
+      "phrase": "sara@example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "sara@example.com"
+    },
+    {
+      "phrase": "+966 5x xxx xxxx",
+      "pass": true,
+      "status": "found",
+      "extracted": "+966 5x xxx xxxx"
+    },
+    {
+      "phrase": "2021–2024",
+      "pass": true,
+      "status": "found",
+      "extracted": "2021–2024"
+    },
+    {
+      "phrase": "35%",
+      "pass": true,
+      "status": "found",
+      "extracted": "35%"
+    },
+    {
+      "phrase": "Built bilingual reporting workflows.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Built bilingual reporting workflows."
+    },
+    {
+      "phrase": "Reduced manual reporting time by 35%.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Reduced manual reporting time by 35%."
+    }
+  ],
+  "exact_extracted_output": "‫سارة عبدالله المنصور‬\r\nSara Abdullah Almansour\r\nDigital Operations Specialist\r\n\r\nsara@example.com +966 5x xxx xxxx\r\nhttps://example.com Jeddah, Saudi Arabia\r\n\r\nProfile\r\nDigital operations specialist improving workflows and bilingual reporting in Arabic and English. This fictional CV tests rendering and machine-readable text extraction.\r\n\r\nExperience\r\nDigital Operations Specialist\r\n\r\n2021–2024\r\n\r\n‫ والموقع‬،+966 5x xxx xxxx ‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com\r\n\r\nArabic achievements\r\n.‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‬\r\n\r\n.‫• حّسنُت الإدارة والتواصل مع العملاء‬\r\n\r\n.‫ موظًفا‬12 ‫• أعددُت تقارير شهر ية لفر يق من‬\r\n\r\nEnglish achievements\r\n• Built bilingual reporting workflows.\r\n\r\n• Improved delivery quality across 12 teams.\r\n\r\n• Reduced manual reporting time by 35%.\r\n\r\nEducation\r\nBSc Information Systems, Fictional University, 2020\r\n\r\nSkills\r\nData analysis, project management, Arabic and English\r\n\r\n\f"
+}

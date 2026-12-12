@@ -1,0 +1,5 @@
+IBM/plex commit ba3013d72a8419a22c758cc51c44e04ac7ea565b
+https://github.com/IBM/plex
+https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/amiri/Amiri-Regular.ttf
+https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/amiri/Amiri-Bold.ttf
+https://raw.githubusercontent.com/google/fonts/97b86ff6f36da243cc5de16185f9e82eebec2970/ofl/amiri/OFL.txt

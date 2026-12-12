@@ -1,0 +1,13 @@
+{
+  "lang": "en", "ar_lang": "ar", "ar_font": "IBM Plex Sans Arabic", "ligatures": true,
+  "name_ar": "سارة عبدالله المنصور", "name_en": "Sara Abdullah Almansour",
+  "role": "Digital Operations Specialist", "email": "sara@example.com", "phone": "+966 5x xxx xxxx",
+  "url": "https://example.com", "location": "Jeddah, Saudi Arabia",
+  "company": "Digital Age", "dates": "2021–2024", "metric": "35%",
+  "summary": "Digital operations specialist improving workflows and bilingual reporting in Arabic and English. This fictional CV tests rendering and machine-readable text extraction.",
+  "bullets_ar": ["طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.", "حسّنتُ الإدارة والتواصل مع العملاء.", "أعددتُ تقارير شهرية لفريق من 12 موظفًا."],
+  "bullets_en": ["Built bilingual reporting workflows.", "Improved delivery quality across 12 teams.", "Reduced manual reporting time by 35%."],
+  "education": "BSc Information Systems, Fictional University, 2020",
+  "skills": "Data analysis, project management, Arabic and English",
+  "labels": {"summary": "Profile", "experience": "Experience", "arabic": "Arabic achievements", "english": "English achievements", "education": "Education", "skills": "Skills"}
+}

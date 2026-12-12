@@ -1,0 +1,13 @@
+{
+  "build": "PASS",
+  "build_offline": "PASS",
+  "arabic_pdf_png": "PASS",
+  "english_pdf_png": "PASS",
+  "requested_extraction_ar": "FAIL 9/12",
+  "requested_extraction_en": "FAIL 9/12",
+  "poppler_26_09_ar": "FAIL 9/12",
+  "poppler_26_09_en": "FAIL 9/12",
+  "clippy": "UNAVAILABLE: not installed",
+  "rustfmt": "UNAVAILABLE: not installed",
+  "committed": false
+}

@@ -1,0 +1,97 @@
+{
+  "pdf": "out/cv-ar-amiri.pdf",
+  "extractor": "C:/Program Files/Git/mingw64/bin/pdftotext.exe",
+  "normalization": "whitespace + bidi controls only",
+  "passed": 9,
+  "total": 12,
+  "results": [
+    {
+      "phrase": "سارة عبدالله المنصور",
+      "pass": true,
+      "status": "found",
+      "extracted": "سارة عبدالله المنصور"
+    },
+    {
+      "phrase": "Sara Abdullah Almansour",
+      "pass": true,
+      "status": "found",
+      "extracted": "Sara Abdullah Almansour"
+    },
+    {
+      "phrase": "طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.",
+      "pass": false,
+      "status": "found-but-reordered",
+      "extracted": "‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‪.‬‬",
+      "candidate_lines": [
+        "‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‪.‬‬",
+        "‫أخصائية عمليات رقمية بخبرة في تحسين إجراءات العمل وإعداد التقارير باللغتين العربية والإنجليز ية‪ .‬هذه سيرة لشخصية خيالية لاختبار العرض‬ ‫والاستخراج‪.‬‬",
+        "‫• حّسنُت الإدارة والتواصل مع العملاء‪.‬‬"
+      ]
+    },
+    {
+      "phrase": "حسّنتُ الإدارة والتواصل مع العملاء.",
+      "pass": false,
+      "status": "found-but-reordered",
+      "extracted": "‫• حّسنُت الإدارة والتواصل مع العملاء‪.‬‬",
+      "candidate_lines": [
+        "‫• حّسنُت الإدارة والتواصل مع العملاء‪.‬‬",
+        "‫أخصائية عمليات رقمية بخبرة في تحسين إجراءات العمل وإعداد التقارير باللغتين العربية والإنجليز ية‪ .‬هذه سيرة لشخصية خيالية لاختبار العرض‬ ‫والاستخراج‪.‬‬",
+        "‫عملت لدى ‪ Digital Age‬خلال ‪ 2021–2024‬وحققت نمًوا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو ‪ ،+966 5x xxx xxxx‬والموقع‬ ‫‪.https://example.com‬‬"
+      ]
+    },
+    {
+      "phrase": "عملت لدى Digital Age خلال 2021–2024 وحققت نموًا بنسبة 35%.",
+      "pass": false,
+      "status": "found-but-reordered",
+      "extracted": "‫عملت لدى ‪ Digital Age‬خلال ‪ 2021–2024‬وحققت نمًوا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو ‪ ،+966 5x xxx xxxx‬والموقع‬ ‫‪.https://example.com‬‬",
+      "candidate_lines": [
+        "‫عملت لدى ‪ Digital Age‬خلال ‪ 2021–2024‬وحققت نمًوا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو ‪ ،+966 5x xxx xxxx‬والموقع‬ ‫‪.https://example.com‬‬",
+        "‫‪sara@example.com‬‬ ‫‪+966 5x xxx xxxx‬‬ ‫‪https://example.com‬‬ ‫جدة‪ ،‬المملكة العربية السعودية‬",
+        "‫أخصائية عمليات رقمية بخبرة في تحسين إجراءات العمل وإعداد التقارير باللغتين العربية والإنجليز ية‪ .‬هذه سيرة لشخصية خيالية لاختبار العرض‬ ‫والاستخراج‪.‬‬"
+      ]
+    },
+    {
+      "phrase": "https://example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "https://example.com"
+    },
+    {
+      "phrase": "sara@example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "sara@example.com"
+    },
+    {
+      "phrase": "+966 5x xxx xxxx",
+      "pass": true,
+      "status": "found",
+      "extracted": "+966 5x xxx xxxx"
+    },
+    {
+      "phrase": "2021–2024",
+      "pass": true,
+      "status": "found",
+      "extracted": "2021–2024"
+    },
+    {
+      "phrase": "35%",
+      "pass": true,
+      "status": "found",
+      "extracted": "35%"
+    },
+    {
+      "phrase": "Built bilingual reporting workflows.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Built bilingual reporting workflows."
+    },
+    {
+      "phrase": "Reduced manual reporting time by 35%.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Reduced manual reporting time by 35%."
+    }
+  ],
+  "exact_extracted_output": "‫‪sara@example.com‬‬ ‫‪+966 5x xxx xxxx‬‬ ‫‪https://example.com‬‬ ‫جدة‪ ،‬المملكة العربية السعودية‬\r\n\r\n‫سارة عبدالله المنصور‬\r\n‫‪Sara Abdullah Almansour‬‬\r\n‫أخصائية عمليات رقمية‬\r\n\r\n‫الملخص المهني‬\r\n‫أخصائية عمليات رقمية بخبرة في تحسين إجراءات العمل وإعداد التقارير باللغتين العربية والإنجليز ية‪ .‬هذه سيرة لشخصية خيالية لاختبار العرض‬ ‫والاستخراج‪.‬‬\r\n\r\n‫‪2021–2024‬‬\r\n\r\n‫الخبرة المهنية‬\r\n‫أخصائية عمليات رقمية‬\r\n\r\n‫عملت لدى ‪ Digital Age‬خلال ‪ 2021–2024‬وحققت نمًوا بنسبة ‪ .35%‬للتواصل‪ sara@example.com :‬أو ‪ ،+966 5x xxx xxxx‬والموقع‬ ‫‪.https://example.com‬‬\r\n\r\n‫إنجازات بالعربية‬\r\n‫• طّورُت حلوًلا لا ُتعِّطل العمل بإذن الله‪.‬‬\r\n\r\n‫• حّسنُت الإدارة والتواصل مع العملاء‪.‬‬\r\n\r\n‫• أعددُت تقارير شهر ية لفر يق من ‪ 12‬موظًفا‪.‬‬\r\n\r\n‫‪English achievements‬‬\r\n‫‪• Built bilingual reporting workflows.‬‬\r\n\r\n‫‪• Improved delivery quality across 12 teams.‬‬\r\n\r\n‫‪• Reduced manual reporting time by 35%.‬‬\r\n\r\n‫التعليم‬\r\n‫بكالور يوس نظم المعلومات‪ ،‬جامعة افتراضية‪2020 ،‬‬\r\n\r\n‫المهارات‬\r\n‫تحليل البيانات‪ ،‬إدارة المشار يع‪ ،‬العربية والإنجليز ية‬\r\n\r\n\f"
+}

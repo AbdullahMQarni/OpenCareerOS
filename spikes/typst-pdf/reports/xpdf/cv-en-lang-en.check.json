@@ -1,0 +1,97 @@
+{
+  "pdf": "out/cv-en-lang-en.pdf",
+  "extractor": "C:/Program Files/Git/mingw64/bin/pdftotext.exe",
+  "normalization": "whitespace + bidi controls only",
+  "passed": 9,
+  "total": 12,
+  "results": [
+    {
+      "phrase": "سارة عبدالله المنصور",
+      "pass": true,
+      "status": "found",
+      "extracted": "سارة عبدالله المنصور"
+    },
+    {
+      "phrase": "Sara Abdullah Almansour",
+      "pass": true,
+      "status": "found",
+      "extracted": "Sara Abdullah Almansour"
+    },
+    {
+      "phrase": "طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        ".‫• طّ وّورُ ُتت حلوالاًًل لا ُ تُتعّ ِّطِطل العمل بإذن الله‬",
+        ".‫• حّ ّسسنُ ُتت الإدارة والتواصل مع العملاء‬ .‫ موظً ًففا‬12 ‫• أعددُ تُت تقارير شهرية لفريق من‬",
+        "‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمً ًووا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com ‫ والموقع‬،+966 5x xxx xxxx"
+      ]
+    },
+    {
+      "phrase": "حسّنتُ الإدارة والتواصل مع العملاء.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        ".‫• حّ ّسسنُ ُتت الإدارة والتواصل مع العملاء‬ .‫ موظً ًففا‬12 ‫• أعددُ تُت تقارير شهرية لفريق من‬",
+        "‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمً ًووا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com ‫ والموقع‬،+966 5x xxx xxxx",
+        ".‫• طّ وّورُ ُتت حلوالاًًل لا ُ تُتعّ ِّطِطل العمل بإذن الله‬"
+      ]
+    },
+    {
+      "phrase": "عملت لدى Digital Age خلال 2021–2024 وحققت نموًا بنسبة 35%.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        "‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمً ًووا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com ‫ والموقع‬،+966 5x xxx xxxx",
+        ".‫• حّ ّسسنُ ُتت الإدارة والتواصل مع العملاء‬ .‫ موظً ًففا‬12 ‫• أعددُ تُت تقارير شهرية لفريق من‬",
+        ".‫• طّ وّورُ ُتت حلوالاًًل لا ُ تُتعّ ِّطِطل العمل بإذن الله‬"
+      ]
+    },
+    {
+      "phrase": "https://example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "https://example.com"
+    },
+    {
+      "phrase": "sara@example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "sara@example.com"
+    },
+    {
+      "phrase": "+966 5x xxx xxxx",
+      "pass": true,
+      "status": "found",
+      "extracted": "+966 5x xxx xxxx"
+    },
+    {
+      "phrase": "2021–2024",
+      "pass": true,
+      "status": "found",
+      "extracted": "2021–2024"
+    },
+    {
+      "phrase": "35%",
+      "pass": true,
+      "status": "found",
+      "extracted": "35%"
+    },
+    {
+      "phrase": "Built bilingual reporting workflows.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Built bilingual reporting workflows."
+    },
+    {
+      "phrase": "Reduced manual reporting time by 35%.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Reduced manual reporting time by 35%."
+    }
+  ],
+  "exact_extracted_output": "‫سارة عبدالله المنصور‬\r\nSara Abdullah Almansour\r\nDigital Operations Specialist\r\n\r\nsara@example.com +966 5x xxx xxxx\r\nhttps://example.com Jeddah, Saudi Arabia\r\n\r\nProfile\r\nDigital operations specialist improving workflows and bilingual reporting in Arabic and English. This fictional CV tests rendering and machine-readable text extraction.\r\n\r\nExperience\r\nDigital Operations Specialist\r\n\r\n2021–2024\r\n\r\n‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمً ًووا بنسبة‬2021–2024 ‫ خلال‬Digital Age ‫عملت لدى‬ .https://example.com ‫ والموقع‬،+966 5x xxx xxxx\r\n\r\nArabic achievements\r\n.‫• طّ وّورُ ُتت حلوالاًًل لا ُ تُتعّ ِّطِطل العمل بإذن الله‬\r\n\r\n.‫• حّ ّسسنُ ُتت الإدارة والتواصل مع العملاء‬ .‫ موظً ًففا‬12 ‫• أعددُ تُت تقارير شهرية لفريق من‬\r\n\r\nEnglish achievements\r\n• Built bilingual reporting workflows.\r\n\r\n• Improved delivery quality across 12 teams.\r\n\r\n• Reduced manual reporting time by 35%.\r\n\r\nEducation\r\nBSc Information Systems, Fictional University, 2020\r\n\r\nSkills\r\nData analysis, project management, Arabic and English\r\n\r\n\f"
+}

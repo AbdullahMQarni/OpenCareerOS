@@ -1,0 +1,13 @@
+{
+  "lang": "ar", "ar_lang": "ar", "ar_font": "IBM Plex Sans Arabic", "ligatures": true,
+  "name_ar": "سارة عبدالله المنصور", "name_en": "Sara Abdullah Almansour",
+  "role": "أخصائية عمليات رقمية", "email": "sara@example.com", "phone": "+966 5x xxx xxxx",
+  "url": "https://example.com", "location": "جدة، المملكة العربية السعودية",
+  "company": "Digital Age", "dates": "2021–2024", "metric": "35%",
+  "summary": "أخصائية عمليات رقمية بخبرة في تحسين إجراءات العمل وإعداد التقارير باللغتين العربية والإنجليزية. هذه سيرة لشخصية خيالية لاختبار العرض والاستخراج.",
+  "bullets_ar": ["طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.", "حسّنتُ الإدارة والتواصل مع العملاء.", "أعددتُ تقارير شهرية لفريق من 12 موظفًا."],
+  "bullets_en": ["Built bilingual reporting workflows.", "Improved delivery quality across 12 teams.", "Reduced manual reporting time by 35%."],
+  "education": "بكالوريوس نظم المعلومات، جامعة افتراضية، 2020",
+  "skills": "تحليل البيانات، إدارة المشاريع، العربية والإنجليزية",
+  "labels": {"summary": "الملخص المهني", "experience": "الخبرة المهنية", "arabic": "إنجازات بالعربية", "english": "English achievements", "education": "التعليم", "skills": "المهارات"}
+}

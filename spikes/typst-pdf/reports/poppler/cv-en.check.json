@@ -1,0 +1,97 @@
+{
+  "pdf": "D:\\01 Project\\OpenCareerOS\\spikes\\typst-pdf\\out\\cv-en.pdf",
+  "extractor": "D:\\01 Project\\OpenCareerOS\\spikes\\typst-pdf/.tools/poppler/poppler-26.09.0/Library/bin/pdftotext.exe",
+  "normalization": "whitespace + bidi controls only",
+  "passed": 9,
+  "total": 12,
+  "results": [
+    {
+      "phrase": "سارة عبدالله المنصور",
+      "pass": true,
+      "status": "found",
+      "extracted": "سارة عبدالله المنصور"
+    },
+    {
+      "phrase": "Sara Abdullah Almansour",
+      "pass": true,
+      "status": "found",
+      "extracted": "Sara Abdullah Almansour"
+    },
+    {
+      "phrase": "طوّرتُ حلولًا لا تُعطِّل العمل بإذن الله.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        ".‫حلواًل ال ُتُتعِّطِّط ل العمل بإذن الله‬",
+        ".‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‬",
+        "‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوًو ا بنسبة‬2021–2024 ‫ خالل‬Digital Age ‫عملت لدى‬"
+      ]
+    },
+    {
+      "phrase": "حسّنتُ الإدارة والتواصل مع العملاء.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        ".‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‬",
+        "‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوًو ا بنسبة‬2021–2024 ‫ خالل‬Digital Age ‫عملت لدى‬",
+        ".‫حلواًل ال ُتُتعِّطِّط ل العمل بإذن الله‬"
+      ]
+    },
+    {
+      "phrase": "عملت لدى Digital Age خلال 2021–2024 وحققت نموًا بنسبة 35%.",
+      "pass": false,
+      "status": "not found",
+      "extracted": null,
+      "candidate_lines": [
+        "‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوًو ا بنسبة‬2021–2024 ‫ خالل‬Digital Age ‫عملت لدى‬",
+        ".https://example.com ‫ والموقع‬،+966 5x xxx xxxx",
+        ".‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‬"
+      ]
+    },
+    {
+      "phrase": "https://example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "https://example.com"
+    },
+    {
+      "phrase": "sara@example.com",
+      "pass": true,
+      "status": "found",
+      "extracted": "sara@example.com"
+    },
+    {
+      "phrase": "+966 5x xxx xxxx",
+      "pass": true,
+      "status": "found",
+      "extracted": "+966 5x xxx xxxx"
+    },
+    {
+      "phrase": "2021–2024",
+      "pass": true,
+      "status": "found",
+      "extracted": "2021–2024"
+    },
+    {
+      "phrase": "35%",
+      "pass": true,
+      "status": "found",
+      "extracted": "35%"
+    },
+    {
+      "phrase": "Built bilingual reporting workflows.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Built bilingual reporting workflows."
+    },
+    {
+      "phrase": "Reduced manual reporting time by 35%.",
+      "pass": true,
+      "status": "found",
+      "extracted": "Reduced manual reporting time by 35%."
+    }
+  ],
+  "exact_extracted_output": "‫سارة عبدالله المنصور‬\r\nSara Abdullah Almansour\r\nDigital Operations Specialist\r\n\r\nsara@example.com\r\n+966 5x xxx xxxx\r\nhttps://example.com\r\nJeddah, Saudi Arabia\r\n\r\nProfile\r\nDigital operations specialist improving workflows and bilingual reporting in Arabic and English. This\r\nfictional CV tests rendering and machine-readable text extraction.\r\n\r\nExperience\r\nDigital Operations Specialist\r\n\r\n2021–2024\r\n\r\n‫ أو‬sara@example.com :‫ للتواصل‬.35% ‫ وحققت نمًوًو ا بنسبة‬2021–2024 ‫ خالل‬Digital Age ‫عملت لدى‬\r\n.https://example.com ‫ والموقع‬،+966 5x xxx xxxx\r\n\r\nArabic achievements\r\n\r\n‫اًل‬\r\n‫• طّوّو رُتُت‬\r\n.‫حلواًل ال ُتُتعِّطِّط ل العمل بإذن الله‬\r\n.‫• حّسّس نُتُت اإلدارة والتواصل مع العمالء‬\r\n\r\n‫ًف‬\r\n.‫موظًفا‬\r\n12 ‫• أعددُتُت تقارير شهرية لفريق من‬\r\n\r\nEnglish achievements\r\n• Built bilingual reporting workflows.\r\n• Improved delivery quality across 12 teams.\r\n• Reduced manual reporting time by 35%.\r\n\r\nEducation\r\nBSc Information Systems, Fictional University, 2020\r\n\r\nSkills\r\nData analysis, project management, Arabic and English\r\n\r\n\f"
+}
