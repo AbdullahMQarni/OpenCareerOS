@@ -36,7 +36,7 @@
   },
   "plugins": {
     "updater": {
-      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IDAzRjdBNTg2QTI3RDc0QzcKUldUSGRIMmlocVgzQTJUYzI5NUN2UHpBNy9vRUYrUE9JQXQ0aFBiclExaGpTakFwMGs1a2VNYnAK",
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEFDMTFFQThDRERBNTI3RDcKUldUWEo2WGRqT29Sck0wMStrdlByNERsdUZ0dzB1NHI5M1VyOTlFTFVyU3ZvSzFmeHFodVUxdHcK",
       "endpoints": [
         "https://github.com/AbdullahMQarni/OpenCareerOS/releases/latest/download/latest.json"
       ],
