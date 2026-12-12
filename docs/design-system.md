@@ -1,4 +1,4 @@
-# OpenCareerOS Design System — «مسيرة»
+# OpenCareerOS Design System — «دفّة»
 
 Status: **approved** 2026-12-12 · Reference canvas: direction «هـ — المزيج» (Blend), desktop + mobile.
 Decision record: [decisions/0002-design-language.md](decisions/0002-design-language.md).
@@ -11,7 +11,7 @@ Decision record: [decisions/0002-design-language.md](decisions/0002-design-langu
 - From *Soft & Friendly*: cream ground, white rounded cards, gently tinted status cards, pills. This is how the app *shows data* — calm, readable, comfortable for daily use.
 - **Arabic first**: the default user is an Arab professional. Arabic UI, RTL, Eastern Arabic digits, Hijri + Gregorian dates, local cities and titles, Arabic CV as default. English is fully supported with the same identity — never a second-class skin, never the other way around.
 
-Wordmark: **مسيرة.** (Kufi 900, saffron period). Product name in Latin contexts: OpenCareerOS.
+Wordmark: **دفّة.** (Kufi 900, saffron period). Product name in Latin contexts: OpenCareerOS.
 
 ## 2. Color tokens
 

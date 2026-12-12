@@ -1,4 +1,4 @@
-# 0002 — Design language «مسيرة»
+# 0002 — Design language «دفّة»
 
 Date: 2026-12-12 · Status: accepted
 
@@ -14,7 +14,7 @@ Adopt the blend described in [../design-system.md](../design-system.md):
 - Soft data: cream ground, white 22px-radius cards, tinted stat cards, pills.
 - Arabic first: Eastern Arabic digits by default (switchable), Hijri + Gregorian dates, Arabic CV as default, local naming; English fully supported with the same identity.
 - Fonts bundled locally (offline-first); IBM Plex Sans Arabic shared by UI and CV PDFs.
-- Arabic wordmark «مسيرة.» alongside the OpenCareerOS name.
+- Arabic name and wordmark «دفّة.» ("the helm") alongside the OpenCareerOS name. It carries the "OS" idea: the user steers their own career. Chosen over «مسيرة» (too generic) and «مسار» (crowded). Written «دفة» without shadda where diacritics are stripped (e.g. PDFs).
 
 ## Consequences
 
