@@ -127,7 +127,9 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
       setAchievements(achRows);
       setSkills(skillRows);
       const linked: Record<string, string[]> = {};
-      for (const l of links) (linked[l.position_id] ??= []).push(l.skill_id);
+      for (const l of links) {
+        linked[l.position_id] = [...(linked[l.position_id] ?? []), l.skill_id];
+      }
       setLinkedSkills(linked);
     } catch (err) {
       setLoadError(extractErrorMessage(err, t("loadError")));
