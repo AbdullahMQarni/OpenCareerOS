@@ -282,3 +282,39 @@ fn set_position_skills_replaces_links() {
         .is_err());
     assert_eq!(db.list_position_skill_links().unwrap().len(), 1);
 }
+
+#[test]
+fn cv_layout_defaults_persists_and_is_kept_when_omitted() {
+    let db = career_core::open_in_memory().unwrap();
+    let base = career_core::NewCvVersion {
+        name: "CV".into(),
+        language: "ar".into(),
+        template_id: None,
+        section_order: None,
+        preserve_diacritics: None,
+        layout: None,
+    };
+    let cv = db.create_cv_version(&base).unwrap();
+    assert_eq!(cv.layout_json, "{}");
+    let layout = serde_json::json!({"font_size_pt": 11.0, "margin_mm": 14});
+    let cv = db
+        .update_cv_version(
+            &cv.id,
+            &career_core::NewCvVersion {
+                layout: Some(layout.clone()),
+                ..base.clone()
+            },
+        )
+        .unwrap();
+    let cv = db.update_cv_version(&cv.id, &base).unwrap();
+    assert_eq!(
+        serde_json::from_str::<serde_json::Value>(&cv.layout_json).unwrap(),
+        layout
+    );
+    assert_eq!(db.resolve_cv(&cv.id).unwrap().layout, layout);
+    let bad = career_core::NewCvVersion {
+        layout: Some(serde_json::json!([1])),
+        ..base
+    };
+    assert!(db.update_cv_version(&cv.id, &bad).is_err());
+}

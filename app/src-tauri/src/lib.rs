@@ -413,17 +413,34 @@ struct ImportReport {
     counts: std::collections::HashMap<String, usize>,
 }
 
+fn load_cv_document(app: &tauri::AppHandle, cv_id: &str) -> Result<career_pdf::CvDocument, String> {
+    let state = app.state::<DbState>();
+    let db = state.db.lock().map_err(|e| e.to_string())?;
+    let resolved = db.resolve_cv(cv_id).map_err(|e| e.to_string())?;
+    let profile = db.get_profile().map_err(|e| e.to_string())?;
+    let contacts = db.list_contacts().map_err(|e| e.to_string())?;
+    Ok(cv_document::to_document(
+        &resolved,
+        profile.as_ref(),
+        &contacts,
+    ))
+}
+
+/// One SVG per page, rendered by the same engine as the exported PDF.
+#[tauri::command]
+async fn cv_preview(app: tauri::AppHandle, cv_id: String) -> Result<Vec<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let document = load_cv_document(&app, &cv_id)?;
+        career_pdf::render_svg_pages(&document).map_err(|e| e.to_string())
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
 async fn cv_export_pdf(app: tauri::AppHandle, cv_id: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let document = {
-            let state = app.state::<DbState>();
-            let db = state.db.lock().map_err(|e| e.to_string())?;
-            let resolved = db.resolve_cv(&cv_id).map_err(|e| e.to_string())?;
-            let profile = db.get_profile().map_err(|e| e.to_string())?;
-            let contacts = db.list_contacts().map_err(|e| e.to_string())?;
-            cv_document::to_document(&resolved, profile.as_ref(), &contacts)
-        };
+        let document = load_cv_document(&app, &cv_id)?;
         let Some(file) = app
             .dialog()
             .file()
@@ -534,6 +551,7 @@ pub fn run() {
             cv_item_delete,
             cv_resolve,
             application_snapshot,
+            cv_preview,
             cv_export_pdf,
             backup_export,
             backup_import,

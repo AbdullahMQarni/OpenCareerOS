@@ -173,12 +173,41 @@ export type CvFactType =
   | "certificates"
   | "achievements";
 
+/** Page layout knobs for one CV. All optional on the wire; missing = default. */
+export interface CvLayout {
+  font_size_pt: number; // body text, 9–12
+  line_height: number; // multiple of font size, 1.1–1.6
+  margin_mm: number; // page margin all sides, 10–25
+  section_gap_pt: number; // space before each section heading, 6–24
+  entry_gap_pt: number; // space between entries in a section, 2–14
+  header_align: "start" | "center";
+  paper: "a4" | "us-letter";
+}
+export const DEFAULT_CV_LAYOUT: CvLayout = {
+  font_size_pt: 10.5,
+  line_height: 1.35,
+  margin_mm: 18,
+  section_gap_pt: 12,
+  entry_gap_pt: 7,
+  header_align: "start",
+  paper: "a4",
+};
+export const CV_LAYOUT_LIMITS = {
+  font_size_pt: { min: 9, max: 12, step: 0.5 },
+  line_height: { min: 1.1, max: 1.6, step: 0.05 },
+  margin_mm: { min: 10, max: 25, step: 1 },
+  section_gap_pt: { min: 6, max: 24, step: 1 },
+  entry_gap_pt: { min: 2, max: 14, step: 1 },
+} as const;
+
 export interface NewCvVersion {
   name: string;
   language: "ar" | "en";
   template_id?: string | null;
   section_order?: CvFactType[] | null;
   preserve_diacritics?: boolean | null;
+  /** Omit or null to keep the stored layout. */
+  layout?: Partial<CvLayout> | null;
 }
 export interface CvVersion extends Row {
   name: string;
@@ -186,6 +215,7 @@ export interface CvVersion extends Row {
   template_id: string;
   section_order: string; // JSON array text
   preserve_diacritics: boolean;
+  layout_json: string; // JSON object text, may be "{}" (= all defaults)
 }
 export interface CvItem extends Row {
   cv_id: string;
@@ -238,6 +268,9 @@ export const cvItemDelete = (id: string) =>
 export const cvResolve = (cvId: string) =>
   invoke<ResolvedCv>("cv_resolve", { cvId });
 /** Opens a native save dialog; resolves to the saved path, or null if cancelled. */
+/** Renders the CV exactly as the PDF will look: one SVG document string per page. */
+export const cvPreview = (cvId: string) =>
+  invoke<string[]>("cv_preview", { cvId });
 export const cvExportPdf = (cvId: string) =>
   invoke<string | null>("cv_export_pdf", { cvId });
 /** Freezes the resolved CV into the application (cv_snapshot_json). */

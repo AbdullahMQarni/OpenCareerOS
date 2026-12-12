@@ -122,6 +122,8 @@ pub struct CvVersion {
     pub template_id: String,
     pub section_order: String,
     pub preserve_diacritics: bool,
+    /// JSON object of layout knobs; "{}" means renderer defaults.
+    pub layout_json: String,
     pub created_at: String,
     pub updated_at: String,
     pub deleted_at: Option<String>,
@@ -167,6 +169,7 @@ pub struct ResolvedCv {
     pub template_id: String,
     pub section_order: serde_json::Value,
     pub preserve_diacritics: bool,
+    pub layout: serde_json::Value,
     pub items: Vec<ResolvedCvItem>,
 }
 
@@ -270,6 +273,9 @@ pub struct NewCvVersion {
     pub template_id: Option<String>,
     pub section_order: Option<serde_json::Value>,
     pub preserve_diacritics: Option<bool>,
+    /// None keeps the stored layout on update.
+    #[serde(default)]
+    pub layout: Option<serde_json::Value>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]

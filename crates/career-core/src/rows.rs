@@ -140,6 +140,7 @@ pub(crate) fn row_cv_version(row: &Row<'_>) -> rusqlite::Result<CvVersion> {
         template_id: row.get("template_id")?,
         section_order: row.get("section_order")?,
         preserve_diacritics: row.get::<_, i32>("preserve_diacritics")? != 0,
+        layout_json: row.get("layout_json")?,
         created_at: row.get("created_at")?,
         updated_at: row.get("updated_at")?,
         deleted_at: opt_str(row, "deleted_at")?,

@@ -126,6 +126,7 @@ pub(crate) fn to_document(
                 .collect();
             if !entries.is_empty() {
                 sections.push(CvSection {
+                    kind: kind.to_owned(),
                     title: title.to_owned(),
                     entries,
                 });
@@ -142,6 +143,7 @@ pub(crate) fn to_document(
             .filter(|s| !s.trim().is_empty()),
         contact: contacts.iter().map(|c| c.value.clone()).collect(),
         sections,
+        layout: career_pdf::CvLayout::from_json(&resolved.layout),
     }
 }
 
@@ -161,6 +163,7 @@ mod tests {
             language: language.into(),
             template_id: "default".into(),
             preserve_diacritics: true,
+            layout: json!({"font_size_pt": 11}),
             section_order: json!([
                 "positions",
                 "education",
@@ -377,6 +380,7 @@ mod tests {
                 template_id: None,
                 section_order: None,
                 preserve_diacritics: None,
+                layout: None,
             })
             .unwrap();
         let visible = db

@@ -2,10 +2,15 @@ import {
   Alert,
   Box,
   Button,
+  Grid,
   Group,
+  Loader,
   Modal,
+  Paper,
+  SegmentedControl,
   Select,
   SimpleGrid,
+  Slider,
   Stack,
   Switch,
   Text,
@@ -15,11 +20,13 @@ import {
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import type { ReactNode } from "react";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  CV_LAYOUT_LIMITS,
   type CvFactType,
   type CvItem,
+  type CvLayout,
   type CvVersion,
   cvCreate,
   cvExportPdf,
@@ -29,9 +36,12 @@ import {
   cvItems,
   cvItemUpdate,
   cvList,
+  cvPreview,
   cvResolve,
   cvUpdate,
+  DEFAULT_CV_LAYOUT,
   type KbEntity,
+  type NewCvVersion,
   kbList,
   type ResolvedCv,
 } from "../api";
@@ -42,13 +52,26 @@ import { Tag } from "../components/Tag";
 import { formatNumber } from "../format";
 import { resolveLanguage } from "../language";
 import {
+  clampLayout,
   computeSortReorder,
   factDisplayTitle,
   hasOverrides,
   itemsForSection,
   overrideTextFieldsForType,
+  parseLayout,
   parseSectionOrder,
 } from "./cvHelpers";
+
+function newCvVersionPayload(cv: CvVersion, layout: CvLayout): NewCvVersion {
+  return {
+    name: cv.name,
+    language: cv.language as "ar" | "en",
+    template_id: cv.template_id,
+    section_order: parseSectionOrder(cv.section_order),
+    preserve_diacritics: cv.preserve_diacritics,
+    layout,
+  };
+}
 
 export interface PageProps {
   greetingLine: string;
@@ -117,6 +140,18 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
   );
   const [pickerType, setPickerType] = useState<CvFactType | null>(null);
   const [pickerValue, setPickerValue] = useState<string | null>(null);
+  const [layoutDraft, setLayoutDraft] = useState<CvLayout>(DEFAULT_CV_LAYOUT);
+  const [layoutSaving, setLayoutSaving] = useState(false);
+  const [previewPages, setPreviewPages] = useState<string[]>([]);
+  const [previewLoading, setPreviewLoading] = useState(false);
+  const [previewError, setPreviewError] = useState(false);
+
+  const layoutSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const layoutDraftRef = useRef(layoutDraft);
+  layoutDraftRef.current = layoutDraft;
+  const previewRequestRef = useRef(0);
+  const selectedCvRef = useRef(selectedCv);
+  selectedCvRef.current = selectedCv;
 
   const createForm = useForm({
     initialValues: { name: "", language: "ar" as "ar" | "en" },
@@ -149,35 +184,60 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
     void loadList();
   }, [loadList]);
 
-  const loadDetail = useCallback(async (cvId: string) => {
-    setDetailLoading(true);
-    setDetailError(false);
+  const fetchPreview = useCallback(async (cvId: string) => {
+    const requestId = ++previewRequestRef.current;
+    setPreviewLoading(true);
+    setPreviewError(false);
     try {
-      const [cvRows, items, resolvedCv] = await Promise.all([
-        cvList(),
-        cvItems(cvId),
-        cvResolve(cvId),
-      ]);
-      const cv = cvRows.find((row) => row.id === cvId) ?? null;
-      setSelectedCv(cv);
-      setCvItemRows(items);
-      setResolved(resolvedCv);
-
-      const factTypes = parseSectionOrder(cv?.section_order ?? "[]");
-      const kbEntries = await Promise.all(
-        factTypes.map(async (factType) => {
-          const entity = KB_ENTITY_FOR_FACT[factType];
-          const rows = (await kbList(entity)) as unknown as KbRow[];
-          return [factType, rows] as const;
-        }),
-      );
-      setKbByType(Object.fromEntries(kbEntries));
+      const pages = await cvPreview(cvId);
+      if (requestId !== previewRequestRef.current) return;
+      setPreviewPages(pages);
     } catch {
-      setDetailError(true);
+      if (requestId !== previewRequestRef.current) return;
+      setPreviewError(true);
     } finally {
-      setDetailLoading(false);
+      if (requestId === previewRequestRef.current) {
+        setPreviewLoading(false);
+      }
     }
   }, []);
+
+  const loadDetail = useCallback(
+    async (cvId: string) => {
+      setDetailLoading(true);
+      setDetailError(false);
+      try {
+        const [cvRows, items, resolvedCv] = await Promise.all([
+          cvList(),
+          cvItems(cvId),
+          cvResolve(cvId),
+        ]);
+        const cv = cvRows.find((row) => row.id === cvId) ?? null;
+        setSelectedCv(cv);
+        setCvItemRows(items);
+        setResolved(resolvedCv);
+        if (cv) {
+          setLayoutDraft(parseLayout(cv.layout_json));
+        }
+
+        const factTypes = parseSectionOrder(cv?.section_order ?? "[]");
+        const kbEntries = await Promise.all(
+          factTypes.map(async (factType) => {
+            const entity = KB_ENTITY_FOR_FACT[factType];
+            const rows = (await kbList(entity)) as unknown as KbRow[];
+            return [factType, rows] as const;
+          }),
+        );
+        setKbByType(Object.fromEntries(kbEntries));
+      } catch {
+        setDetailError(true);
+      } finally {
+        setDetailLoading(false);
+      }
+      void fetchPreview(cvId);
+    },
+    [fetchPreview],
+  );
 
   useEffect(() => {
     if (selectedId) void loadDetail(selectedId);
@@ -187,15 +247,77 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
     setSelectedId(id);
     setExportError(null);
     setExportNotice(null);
+    setPreviewPages([]);
+    setPreviewError(false);
+    previewRequestRef.current += 1;
   };
 
   const backToList = () => {
+    if (layoutSaveTimerRef.current) {
+      clearTimeout(layoutSaveTimerRef.current);
+      layoutSaveTimerRef.current = null;
+    }
+    previewRequestRef.current += 1;
     setSelectedId(null);
     setSelectedCv(null);
     setCvItemRows([]);
     setResolved(null);
+    setPreviewPages([]);
     void loadList();
   };
+
+  useEffect(() => {
+    return () => {
+      if (layoutSaveTimerRef.current) {
+        clearTimeout(layoutSaveTimerRef.current);
+      }
+    };
+  }, []);
+
+  const persistLayout = useCallback(
+    async (layout: CvLayout) => {
+      const cv = selectedCvRef.current;
+      if (!cv) return;
+      setLayoutSaving(true);
+      setDetailError(false);
+      try {
+        const updated = await cvUpdate(cv.id, newCvVersionPayload(cv, layout));
+        setSelectedCv(updated);
+        selectedCvRef.current = updated;
+        await fetchPreview(cv.id);
+      } catch {
+        setDetailError(true);
+      } finally {
+        setLayoutSaving(false);
+      }
+    },
+    [fetchPreview],
+  );
+
+  const scheduleLayoutSave = useCallback(
+    (next: CvLayout) => {
+      setLayoutDraft(next);
+      if (layoutSaveTimerRef.current) {
+        clearTimeout(layoutSaveTimerRef.current);
+      }
+      layoutSaveTimerRef.current = setTimeout(() => {
+        layoutSaveTimerRef.current = null;
+        void persistLayout(layoutDraftRef.current);
+      }, 400);
+    },
+    [persistLayout],
+  );
+
+  const applyLayoutPatch = useCallback(
+    (patch: Partial<CvLayout>) => {
+      scheduleLayoutSave(clampLayout({ ...layoutDraftRef.current, ...patch }));
+    },
+    [scheduleLayoutSave],
+  );
+
+  const resetLayout = useCallback(() => {
+    scheduleLayoutSave({ ...DEFAULT_CV_LAYOUT });
+  }, [scheduleLayoutSave]);
 
   const createCv = createForm.onSubmit(async (values) => {
     setCreating(true);
@@ -222,14 +344,13 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
   const togglePreserve = async (checked: boolean) => {
     if (!selectedCv) return;
     try {
-      const order = parseSectionOrder(selectedCv.section_order);
-      await cvUpdate(selectedCv.id, {
-        name: selectedCv.name,
-        language: selectedCv.language as "ar" | "en",
-        template_id: selectedCv.template_id,
-        section_order: order,
-        preserve_diacritics: checked,
-      });
+      await cvUpdate(
+        selectedCv.id,
+        newCvVersionPayload(
+          { ...selectedCv, preserve_diacritics: checked },
+          layoutDraftRef.current,
+        ),
+      );
       await refreshDetail();
     } catch {
       setDetailError(true);
@@ -443,54 +564,195 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
     </>
   );
 
-  const renderPreview = () => {
-    if (!resolved) return null;
-    return (
-      <Box
-        style={{
-          backgroundColor: "var(--ocos-paper)",
-          borderRadius: "var(--ocos-radius-card)",
-          padding: "20px 22px",
+  const renderLayoutSlider = (
+    label: string,
+    value: number,
+    limits: { min: number; max: number; step: number },
+    onChange: (v: number) => void,
+    formatLabel: (v: number) => string,
+  ) => (
+    <Box>
+      <Group justify="space-between" mb={6} wrap="nowrap">
+        <Text size="sm" fw={500}>
+          {label}
+        </Text>
+        <Text size="sm" c="var(--ocos-text-muted)">
+          {formatLabel(value)}
+        </Text>
+      </Group>
+      <Slider
+        value={value}
+        onChange={onChange}
+        onChangeEnd={onChange}
+        min={limits.min}
+        max={limits.max}
+        step={limits.step}
+        label={formatLabel}
+        color="var(--ocos-saffron-ink)"
+        styles={{
+          thumb: { borderColor: "var(--ocos-saffron-ink)" },
         }}
-      >
-        <Title order={2} mb="md" style={{ fontSize: "20px" }}>
+      />
+    </Box>
+  );
+
+  const renderLayoutPanel = () => (
+    <Paper p="lg" radius="lg" style={{ backgroundColor: "var(--ocos-paper)" }}>
+      <Group justify="space-between" mb="md" wrap="wrap">
+        <Title order={3} style={{ fontSize: "17px" }}>
+          {t("cvPage.layout")}
+        </Title>
+        <Button size="compact-sm" variant="outline" onClick={resetLayout}>
+          {t("cvPage.layoutReset")}
+        </Button>
+      </Group>
+      <Stack gap="lg">
+        {renderLayoutSlider(
+          t("cvPage.layoutFontSize"),
+          layoutDraft.font_size_pt,
+          CV_LAYOUT_LIMITS.font_size_pt,
+          (v) => applyLayoutPatch({ font_size_pt: v }),
+          (v) => String(v),
+        )}
+        {renderLayoutSlider(
+          t("cvPage.layoutLineHeight"),
+          layoutDraft.line_height,
+          CV_LAYOUT_LIMITS.line_height,
+          (v) => applyLayoutPatch({ line_height: v }),
+          (v) => v.toFixed(2),
+        )}
+        {renderLayoutSlider(
+          t("cvPage.layoutMargin"),
+          layoutDraft.margin_mm,
+          CV_LAYOUT_LIMITS.margin_mm,
+          (v) => applyLayoutPatch({ margin_mm: v }),
+          (v) => String(v),
+        )}
+        {renderLayoutSlider(
+          t("cvPage.layoutSectionGap"),
+          layoutDraft.section_gap_pt,
+          CV_LAYOUT_LIMITS.section_gap_pt,
+          (v) => applyLayoutPatch({ section_gap_pt: v }),
+          (v) => String(v),
+        )}
+        {renderLayoutSlider(
+          t("cvPage.layoutEntryGap"),
+          layoutDraft.entry_gap_pt,
+          CV_LAYOUT_LIMITS.entry_gap_pt,
+          (v) => applyLayoutPatch({ entry_gap_pt: v }),
+          (v) => String(v),
+        )}
+        <Box>
+          <Text size="sm" fw={500} mb="xs">
+            {t("cvPage.layoutHeaderAlign")}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            value={layoutDraft.header_align}
+            onChange={(v) =>
+              applyLayoutPatch({ header_align: v as CvLayout["header_align"] })
+            }
+            data={[
+              { value: "start", label: t("cvPage.layoutHeaderStart") },
+              { value: "center", label: t("cvPage.layoutHeaderCenter") },
+            ]}
+          />
+        </Box>
+        <Box>
+          <Text size="sm" fw={500} mb="xs">
+            {t("cvPage.layoutPaper")}
+          </Text>
+          <SegmentedControl
+            fullWidth
+            value={layoutDraft.paper}
+            onChange={(v) =>
+              applyLayoutPatch({ paper: v as CvLayout["paper"] })
+            }
+            data={[
+              { value: "a4", label: t("cvPage.layoutPaperA4") },
+              { value: "us-letter", label: t("cvPage.layoutPaperLetter") },
+            ]}
+          />
+        </Box>
+      </Stack>
+    </Paper>
+  );
+
+  const renderPreview = () => (
+    <Paper
+      p="lg"
+      radius="lg"
+      style={{
+        backgroundColor: "var(--ocos-paper)",
+        position: "sticky",
+        top: "20px",
+        alignSelf: "flex-start",
+      }}
+    >
+      <Group justify="space-between" mb="md" wrap="wrap" gap="xs">
+        <Title order={2} style={{ fontSize: "20px" }}>
           {t("cvPage.preview")}
         </Title>
-        <Stack gap="lg">
-          {sectionOrder.map((section) => {
-            const sectionItems = resolved.items
-              .filter((item) => item.fact_type === section)
-              .sort((a, b) => a.sort_order - b.sort_order);
-            if (sectionItems.length === 0) return null;
-            return (
-              <Stack key={section} gap="sm">
-                <Text fw={700}>{t(SECTION_LABEL_KEY[section])}</Text>
-                {sectionItems.map((item) => (
-                  <Box key={`${item.fact_type}:${item.fact_id}`} dir="auto">
-                    <Text fw={600}>{factDisplayTitle(section, item.data)}</Text>
-                    {overrideTextFieldsForType(section).map((field) => {
-                      const value = item.data[field];
-                      if (typeof value !== "string" || !value.trim())
-                        return null;
-                      return (
-                        <Text
-                          key={field}
-                          size="sm"
-                          style={{ whiteSpace: "pre-wrap" }}
-                        >
-                          {value}
-                        </Text>
-                      );
-                    })}
-                  </Box>
-                ))}
-              </Stack>
-            );
-          })}
+        <Group gap="xs">
+          {layoutSaving && (
+            <Text size="xs" c="var(--ocos-text-muted)">
+              {t("cvPage.layoutSaving")}
+            </Text>
+          )}
+          {previewLoading && (
+            <Loader size="xs" color="var(--ocos-saffron-ink)" aria-hidden />
+          )}
+        </Group>
+      </Group>
+
+      {previewError && (
+        <Alert
+          role="alert"
+          radius="md"
+          mb="md"
+          style={{
+            backgroundColor: "var(--ocos-coral-tint)",
+            color: "var(--ocos-coral-tint-text)",
+          }}
+        >
+          {t("cvPage.previewError")}
+        </Alert>
+      )}
+
+      {previewPages.length === 0 && !previewLoading && !previewError ? (
+        <Text size="sm" c="var(--ocos-text-muted)">
+          {t("cvPage.previewLoading")}
+        </Text>
+      ) : (
+        <Stack
+          gap="md"
+          style={{
+            backgroundColor: "var(--ocos-cream)",
+            padding: "16px",
+            borderRadius: "var(--ocos-radius-card)",
+          }}
+        >
+          {previewPages.map((svg, pageIndex) => (
+            <Box
+              key={`${svg.length}-${svg.slice(0, 48)}-${svg.slice(-24)}`}
+              style={{
+                backgroundColor: "var(--ocos-paper)",
+                border: "1px solid var(--ocos-sand)",
+                borderRadius: "4px",
+                overflow: "hidden",
+              }}
+            >
+              <img
+                src={`data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`}
+                alt={t("cvPage.previewPage", { page: pageIndex + 1 })}
+                style={{ width: "100%", display: "block", height: "auto" }}
+              />
+            </Box>
+          ))}
         </Stack>
-      </Box>
-    );
-  };
+      )}
+    </Paper>
+  );
 
   const detailView = selectedId && (
     <Stack gap="xl">
@@ -560,163 +822,170 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
               description={t("cvPage.preserveDiacriticsHint")}
             />
 
-            <SimpleGrid cols={{ base: 1, lg: 2 }} spacing="lg">
-              <Stack gap="lg">
-                <Title order={2} style={{ fontSize: "20px" }}>
-                  {t("cvPage.sections")}
-                </Title>
-                {sectionOrder.map((factType) => {
-                  const sectionItems = itemsForSection(cvItemRows, factType);
-                  const inCv = new Set(sectionItems.map((i) => i.fact_id));
-                  const available = (kbByType[factType] ?? []).filter(
-                    (row) => !inCv.has(row.id),
-                  );
-                  return (
-                    <Box
-                      key={factType}
-                      style={{
-                        backgroundColor: "var(--ocos-paper)",
-                        borderRadius: "var(--ocos-radius-card)",
-                        padding: "16px 18px",
-                      }}
-                    >
-                      <Stack gap="sm">
-                        <Group justify="space-between">
-                          <Title order={3} style={{ fontSize: "17px" }}>
-                            {t(SECTION_LABEL_KEY[factType])}
-                          </Title>
-                          <Button
-                            size="compact-sm"
-                            variant="outline"
-                            disabled={available.length === 0}
-                            onClick={() => {
-                              setPickerType(factType);
-                              setPickerValue(null);
-                            }}
-                          >
-                            {t("cvPage.addFromKb")}
-                          </Button>
-                        </Group>
-                        {sectionItems.length === 0 ? (
-                          <Text size="sm" c="var(--ocos-text-muted)">
-                            {t("cvPage.sectionEmpty")}
-                          </Text>
-                        ) : (
-                          sectionItems.map((item) => {
-                            const data =
-                              resolvedByKey.get(
-                                `${item.fact_type}:${item.fact_id}`,
-                              ) ?? {};
-                            const title = factDisplayTitle(
-                              item.fact_type,
-                              data,
-                            );
-                            return (
-                              <Box
-                                key={item.id}
-                                style={{
-                                  borderBlockStart:
-                                    "1px solid var(--ocos-sand)",
-                                  paddingBlockStart: "12px",
-                                }}
-                              >
-                                <Stack gap={8}>
-                                  <Group justify="space-between" wrap="wrap">
-                                    <Group gap={8}>
-                                      <Text fw={600} dir="auto">
-                                        {title}
-                                      </Text>
-                                      {item.hidden && (
-                                        <Tag variant="attention">
-                                          {t("cvPage.hiddenLabel")}
-                                        </Tag>
-                                      )}
-                                      {hasOverrides(item.overrides_json) && (
-                                        <Tag variant="positive">
-                                          {t("cvPage.overrideTag")}
-                                        </Tag>
-                                      )}
-                                    </Group>
-                                    <Group gap={4} wrap="wrap">
-                                      <Button
-                                        size="compact-xs"
-                                        variant="subtle"
-                                        onClick={() => void toggleHidden(item)}
-                                        aria-label={
-                                          item.hidden
-                                            ? t("cvPage.showItem")
-                                            : t("cvPage.hideItem")
-                                        }
-                                      >
-                                        {item.hidden
-                                          ? t("cvPage.showItem")
-                                          : t("cvPage.hideItem")}
-                                      </Button>
-                                      <Button
-                                        size="compact-xs"
-                                        variant="subtle"
-                                        onClick={() =>
-                                          void moveItem(item, "up")
-                                        }
-                                        aria-label={t("cvPage.moveUp")}
-                                      >
-                                        {t("cvPage.moveUp")}
-                                      </Button>
-                                      <Button
-                                        size="compact-xs"
-                                        variant="subtle"
-                                        onClick={() =>
-                                          void moveItem(item, "down")
-                                        }
-                                        aria-label={t("cvPage.moveDown")}
-                                      >
-                                        {t("cvPage.moveDown")}
-                                      </Button>
-                                      <Button
-                                        size="compact-xs"
-                                        variant="subtle"
-                                        color="red"
-                                        onClick={() => void removeItem(item)}
-                                      >
-                                        {t("cvPage.removeItem")}
-                                      </Button>
-                                    </Group>
-                                  </Group>
-                                  {overrideTextFieldsForType(item.fact_type)
-                                    .length > 0 && (
-                                    <Group gap="sm">
-                                      <Button
-                                        size="compact-sm"
-                                        variant="outline"
-                                        onClick={() => openOverride(item, data)}
-                                      >
-                                        {t("cvPage.overrideTitle")}
-                                      </Button>
-                                      {hasOverrides(item.overrides_json) && (
+            <Grid gutter="lg" align="flex-start">
+              <Grid.Col span={{ base: 12, md: 7 }}>
+                <Stack gap="lg">
+                  {renderLayoutPanel()}
+                  <Title order={2} style={{ fontSize: "20px" }}>
+                    {t("cvPage.sections")}
+                  </Title>
+                  {sectionOrder.map((factType) => {
+                    const sectionItems = itemsForSection(cvItemRows, factType);
+                    const inCv = new Set(sectionItems.map((i) => i.fact_id));
+                    const available = (kbByType[factType] ?? []).filter(
+                      (row) => !inCv.has(row.id),
+                    );
+                    return (
+                      <Box
+                        key={factType}
+                        style={{
+                          backgroundColor: "var(--ocos-paper)",
+                          borderRadius: "var(--ocos-radius-card)",
+                          padding: "16px 18px",
+                        }}
+                      >
+                        <Stack gap="sm">
+                          <Group justify="space-between">
+                            <Title order={3} style={{ fontSize: "17px" }}>
+                              {t(SECTION_LABEL_KEY[factType])}
+                            </Title>
+                            <Button
+                              size="compact-sm"
+                              variant="outline"
+                              disabled={available.length === 0}
+                              onClick={() => {
+                                setPickerType(factType);
+                                setPickerValue(null);
+                              }}
+                            >
+                              {t("cvPage.addFromKb")}
+                            </Button>
+                          </Group>
+                          {sectionItems.length === 0 ? (
+                            <Text size="sm" c="var(--ocos-text-muted)">
+                              {t("cvPage.sectionEmpty")}
+                            </Text>
+                          ) : (
+                            sectionItems.map((item) => {
+                              const data =
+                                resolvedByKey.get(
+                                  `${item.fact_type}:${item.fact_id}`,
+                                ) ?? {};
+                              const title = factDisplayTitle(
+                                item.fact_type,
+                                data,
+                              );
+                              return (
+                                <Box
+                                  key={item.id}
+                                  style={{
+                                    borderBlockStart:
+                                      "1px solid var(--ocos-sand)",
+                                    paddingBlockStart: "12px",
+                                  }}
+                                >
+                                  <Stack gap={8}>
+                                    <Group justify="space-between" wrap="wrap">
+                                      <Group gap={8}>
+                                        <Text fw={600} dir="auto">
+                                          {title}
+                                        </Text>
+                                        {item.hidden && (
+                                          <Tag variant="attention">
+                                            {t("cvPage.hiddenLabel")}
+                                          </Tag>
+                                        )}
+                                        {hasOverrides(item.overrides_json) && (
+                                          <Tag variant="positive">
+                                            {t("cvPage.overrideTag")}
+                                          </Tag>
+                                        )}
+                                      </Group>
+                                      <Group gap={4} wrap="wrap">
                                         <Button
-                                          size="compact-sm"
+                                          size="compact-xs"
                                           variant="subtle"
                                           onClick={() =>
-                                            void clearOverrideFields(item)
+                                            void toggleHidden(item)
+                                          }
+                                          aria-label={
+                                            item.hidden
+                                              ? t("cvPage.showItem")
+                                              : t("cvPage.hideItem")
                                           }
                                         >
-                                          {t("cvPage.clearOverride")}
+                                          {item.hidden
+                                            ? t("cvPage.showItem")
+                                            : t("cvPage.hideItem")}
                                         </Button>
-                                      )}
+                                        <Button
+                                          size="compact-xs"
+                                          variant="subtle"
+                                          onClick={() =>
+                                            void moveItem(item, "up")
+                                          }
+                                          aria-label={t("cvPage.moveUp")}
+                                        >
+                                          {t("cvPage.moveUp")}
+                                        </Button>
+                                        <Button
+                                          size="compact-xs"
+                                          variant="subtle"
+                                          onClick={() =>
+                                            void moveItem(item, "down")
+                                          }
+                                          aria-label={t("cvPage.moveDown")}
+                                        >
+                                          {t("cvPage.moveDown")}
+                                        </Button>
+                                        <Button
+                                          size="compact-xs"
+                                          variant="subtle"
+                                          color="red"
+                                          onClick={() => void removeItem(item)}
+                                        >
+                                          {t("cvPage.removeItem")}
+                                        </Button>
+                                      </Group>
                                     </Group>
-                                  )}
-                                </Stack>
-                              </Box>
-                            );
-                          })
-                        )}
-                      </Stack>
-                    </Box>
-                  );
-                })}
-              </Stack>
-              {renderPreview()}
-            </SimpleGrid>
+                                    {overrideTextFieldsForType(item.fact_type)
+                                      .length > 0 && (
+                                      <Group gap="sm">
+                                        <Button
+                                          size="compact-sm"
+                                          variant="outline"
+                                          onClick={() =>
+                                            openOverride(item, data)
+                                          }
+                                        >
+                                          {t("cvPage.overrideTitle")}
+                                        </Button>
+                                        {hasOverrides(item.overrides_json) && (
+                                          <Button
+                                            size="compact-sm"
+                                            variant="subtle"
+                                            onClick={() =>
+                                              void clearOverrideFields(item)
+                                            }
+                                          >
+                                            {t("cvPage.clearOverride")}
+                                          </Button>
+                                        )}
+                                      </Group>
+                                    )}
+                                  </Stack>
+                                </Box>
+                              );
+                            })
+                          )}
+                        </Stack>
+                      </Box>
+                    );
+                  })}
+                </Stack>
+              </Grid.Col>
+              <Grid.Col span={{ base: 12, md: 5 }}>{renderPreview()}</Grid.Col>
+            </Grid>
           </>
         )
       )}

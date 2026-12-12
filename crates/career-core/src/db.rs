@@ -34,6 +34,15 @@ fn run_migrations(conn: &mut Connection) -> Result<()> {
     Ok(())
 }
 
+/// Layout must be a JSON object (renderer fills defaults and clamps values).
+fn layout_to_json(layout: Option<&serde_json::Value>) -> Result<String> {
+    match layout {
+        None | Some(serde_json::Value::Null) => Ok("{}".to_string()),
+        Some(v @ serde_json::Value::Object(_)) => Ok(serde_json::to_string(v)?),
+        Some(_) => Err(Error::InvalidInput("layout must be a JSON object".into())),
+    }
+}
+
 /// Section order for a new CV when the caller gives none.
 pub const DEFAULT_SECTION_ORDER: &str =
     r#"["positions","achievements","projects","education","skills","certificates","languages"]"#;
@@ -897,9 +906,10 @@ impl Db {
             Some(v) => serde_json::to_string(v)?,
             None => DEFAULT_SECTION_ORDER.to_string(),
         };
+        let layout_json = layout_to_json(input.layout.as_ref())?;
         self.conn.execute(
-            "INSERT INTO cv_versions (id, name, language, template_id, section_order, preserve_diacritics, created_at, updated_at)
-             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8)",
+            "INSERT INTO cv_versions (id, name, language, template_id, section_order, preserve_diacritics, created_at, updated_at, layout_json)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9)",
             params![
                 id,
                 input.name,
@@ -913,6 +923,7 @@ impl Db {
                 },
                 now,
                 now,
+                layout_json,
             ],
         )?;
         self.get_cv_version(&id)
@@ -938,9 +949,13 @@ impl Db {
             Some(v) => serde_json::to_string(v)?,
             None => self.get_cv_version(id)?.section_order,
         };
+        let layout_json = match &input.layout {
+            Some(_) => layout_to_json(input.layout.as_ref())?,
+            None => self.get_cv_version(id)?.layout_json,
+        };
         let n = self.conn.execute(
             "UPDATE cv_versions SET name = ?2, language = ?3, template_id = ?4, section_order = ?5,
-             preserve_diacritics = ?6, updated_at = ?7
+             preserve_diacritics = ?6, updated_at = ?7, layout_json = ?8
              WHERE id = ?1 AND deleted_at IS NULL",
             params![
                 id,
@@ -954,6 +969,7 @@ impl Db {
                     0
                 },
                 now,
+                layout_json,
             ],
         )?;
         if n == 0 {
@@ -1136,6 +1152,7 @@ impl Db {
             template_id: cv.template_id,
             section_order,
             preserve_diacritics: cv.preserve_diacritics,
+            layout: serde_json::from_str(&cv.layout_json).unwrap_or(serde_json::json!({})),
             items,
         })
     }

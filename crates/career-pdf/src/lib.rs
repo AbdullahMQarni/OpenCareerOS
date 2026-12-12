@@ -17,10 +17,101 @@ pub struct CvDocument {
     pub contact: Vec<String>,
     pub summary: Option<String>,
     pub sections: Vec<CvSection>,
+    /// Page layout knobs; missing fields use defaults, out-of-range values are clamped.
+    #[serde(default)]
+    pub layout: CvLayout,
+}
+
+/// User-adjustable page layout (see app/src/api.ts CvLayout).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct CvLayout {
+    pub font_size_pt: f64,
+    pub line_height: f64,
+    pub margin_mm: f64,
+    pub section_gap_pt: f64,
+    pub entry_gap_pt: f64,
+    /// "start" or "center".
+    pub header_align: String,
+    /// "a4" or "us-letter".
+    pub paper: String,
+}
+
+impl Default for CvLayout {
+    fn default() -> Self {
+        Self {
+            font_size_pt: 10.5,
+            line_height: 1.35,
+            margin_mm: 18.0,
+            section_gap_pt: 12.0,
+            entry_gap_pt: 7.0,
+            header_align: "start".into(),
+            paper: "a4".into(),
+        }
+    }
+}
+
+impl CvLayout {
+    /// Lenient parse of a stored layout object: unknown keys ignored, bad values defaulted.
+    pub fn from_json(value: &serde_json::Value) -> Self {
+        let d = Self::default();
+        let num = |k: &str, dv: f64| {
+            value
+                .get(k)
+                .and_then(serde_json::Value::as_f64)
+                .unwrap_or(dv)
+        };
+        let text = |k: &str, dv: &str| {
+            value
+                .get(k)
+                .and_then(serde_json::Value::as_str)
+                .unwrap_or(dv)
+                .to_owned()
+        };
+        Self {
+            font_size_pt: num("font_size_pt", d.font_size_pt),
+            line_height: num("line_height", d.line_height),
+            margin_mm: num("margin_mm", d.margin_mm),
+            section_gap_pt: num("section_gap_pt", d.section_gap_pt),
+            entry_gap_pt: num("entry_gap_pt", d.entry_gap_pt),
+            header_align: text("header_align", &d.header_align),
+            paper: text("paper", &d.paper),
+        }
+        .clamped()
+    }
+
+    /// Keep every knob inside the range the UI offers (same limits as CV_LAYOUT_LIMITS).
+    pub fn clamped(&self) -> Self {
+        let c =
+            |v: f64, lo: f64, hi: f64, dv: f64| if v.is_finite() { v.clamp(lo, hi) } else { dv };
+        let d = Self::default();
+        Self {
+            font_size_pt: c(self.font_size_pt, 9.0, 12.0, d.font_size_pt),
+            line_height: c(self.line_height, 1.1, 1.6, d.line_height),
+            margin_mm: c(self.margin_mm, 10.0, 25.0, d.margin_mm),
+            section_gap_pt: c(self.section_gap_pt, 6.0, 24.0, d.section_gap_pt),
+            entry_gap_pt: c(self.entry_gap_pt, 2.0, 14.0, d.entry_gap_pt),
+            header_align: if self.header_align == "center" {
+                "center"
+            } else {
+                "start"
+            }
+            .into(),
+            paper: if self.paper == "us-letter" {
+                "us-letter"
+            } else {
+                "a4"
+            }
+            .into(),
+        }
+    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
 pub struct CvSection {
+    /// Fact type (positions, skills, languages, …); drives compact layouts. May be empty.
+    #[serde(default)]
+    pub kind: String,
     pub title: String,
     pub entries: Vec<CvEntry>,
 }
@@ -86,10 +177,29 @@ fn normalize(value: &mut serde_json::Value, preserve: bool) {
 /// The caller's document is never modified. Languages other than `ar` and `en`
 /// return [`RenderError::UnsupportedLanguage`].
 pub fn render_pdf(doc: &CvDocument) -> Result<Vec<u8>, RenderError> {
+    let document = compile(doc)?;
+    typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default())
+        .map_err(|errors| RenderError::Export(format!("{errors:?}")))
+}
+
+/// Same layout as [`render_pdf`], one standalone SVG document per page (for live preview).
+pub fn render_svg_pages(doc: &CvDocument) -> Result<Vec<String>, RenderError> {
+    let document = compile(doc)?;
+    let options = typst_svg::SvgOptions::default();
+    Ok(document
+        .pages()
+        .iter()
+        .map(|page| typst_svg::svg(page, &options))
+        .collect())
+}
+
+fn compile(doc: &CvDocument) -> Result<PagedDocument, RenderError> {
     if !matches!(doc.language.as_str(), "ar" | "en") {
         return Err(RenderError::UnsupportedLanguage(doc.language.clone()));
     }
-    let mut data = serde_json::to_value(doc)?;
+    let mut doc = doc.clone();
+    doc.layout = doc.layout.clamped();
+    let mut data = serde_json::to_value(&doc)?;
     normalize(&mut data, doc.preserve_diacritics);
     let template = include_str!("../templates/cv.typ");
     let template = if doc.preserve_diacritics {
@@ -109,13 +219,29 @@ pub fn render_pdf(doc: &CvDocument) -> Result<Vec<u8>, RenderError> {
                     .join("\n"),
             )
         })?;
-    typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default())
-        .map_err(|errors| RenderError::Export(format!("{errors:?}")))
+    Ok(document)
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn layout_parse_is_lenient_and_clamped() {
+        let l = CvLayout::from_json(&serde_json::json!({
+            "font_size_pt": 40, "line_height": "x", "margin_mm": 5,
+            "header_align": "center", "paper": "tabloid", "extra": 1
+        }));
+        assert_eq!(l.font_size_pt, 12.0);
+        assert_eq!(l.line_height, 1.35);
+        assert_eq!(l.margin_mm, 10.0);
+        assert_eq!(l.header_align, "center");
+        assert_eq!(l.paper, "a4");
+        assert_eq!(
+            CvLayout::from_json(&serde_json::json!({})),
+            CvLayout::default()
+        );
+    }
 
     #[test]
     fn removes_all_target_marks() {

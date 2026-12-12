@@ -1,4 +1,10 @@
-import type { CvFactType, CvItem } from "../api";
+import {
+  CV_LAYOUT_LIMITS,
+  type CvFactType,
+  type CvItem,
+  type CvLayout,
+  DEFAULT_CV_LAYOUT,
+} from "../api";
 
 export const DEFAULT_CV_SECTION_ORDER: CvFactType[] = [
   "positions",
@@ -82,6 +88,96 @@ export function overrideTextFieldsForType(
     return ["description"];
   }
   return [];
+}
+
+function snapToStep(
+  value: number,
+  min: number,
+  max: number,
+  step: number,
+): number {
+  const clamped = Math.min(max, Math.max(min, value));
+  const steps = Math.round((clamped - min) / step);
+  const snapped = min + steps * step;
+  return Math.min(max, Math.max(min, Number(snapped.toFixed(10))));
+}
+
+export function clampLayout(partial: Partial<CvLayout>): CvLayout {
+  const merged = { ...DEFAULT_CV_LAYOUT, ...partial };
+  return {
+    font_size_pt: snapToStep(
+      merged.font_size_pt,
+      CV_LAYOUT_LIMITS.font_size_pt.min,
+      CV_LAYOUT_LIMITS.font_size_pt.max,
+      CV_LAYOUT_LIMITS.font_size_pt.step,
+    ),
+    line_height: snapToStep(
+      merged.line_height,
+      CV_LAYOUT_LIMITS.line_height.min,
+      CV_LAYOUT_LIMITS.line_height.max,
+      CV_LAYOUT_LIMITS.line_height.step,
+    ),
+    margin_mm: snapToStep(
+      merged.margin_mm,
+      CV_LAYOUT_LIMITS.margin_mm.min,
+      CV_LAYOUT_LIMITS.margin_mm.max,
+      CV_LAYOUT_LIMITS.margin_mm.step,
+    ),
+    section_gap_pt: snapToStep(
+      merged.section_gap_pt,
+      CV_LAYOUT_LIMITS.section_gap_pt.min,
+      CV_LAYOUT_LIMITS.section_gap_pt.max,
+      CV_LAYOUT_LIMITS.section_gap_pt.step,
+    ),
+    entry_gap_pt: snapToStep(
+      merged.entry_gap_pt,
+      CV_LAYOUT_LIMITS.entry_gap_pt.min,
+      CV_LAYOUT_LIMITS.entry_gap_pt.max,
+      CV_LAYOUT_LIMITS.entry_gap_pt.step,
+    ),
+    header_align:
+      merged.header_align === "center"
+        ? "center"
+        : DEFAULT_CV_LAYOUT.header_align,
+    paper: merged.paper === "us-letter" ? "us-letter" : DEFAULT_CV_LAYOUT.paper,
+  };
+}
+
+export function parseLayout(layoutJson: string): CvLayout {
+  let raw: Record<string, unknown> = {};
+  try {
+    const parsed = JSON.parse(layoutJson) as unknown;
+    if (parsed && typeof parsed === "object" && !Array.isArray(parsed)) {
+      raw = parsed as Record<string, unknown>;
+    }
+  } catch {
+    return { ...DEFAULT_CV_LAYOUT };
+  }
+
+  const partial: Partial<CvLayout> = {};
+  if (typeof raw.font_size_pt === "number") {
+    partial.font_size_pt = raw.font_size_pt;
+  }
+  if (typeof raw.line_height === "number") {
+    partial.line_height = raw.line_height;
+  }
+  if (typeof raw.margin_mm === "number") {
+    partial.margin_mm = raw.margin_mm;
+  }
+  if (typeof raw.section_gap_pt === "number") {
+    partial.section_gap_pt = raw.section_gap_pt;
+  }
+  if (typeof raw.entry_gap_pt === "number") {
+    partial.entry_gap_pt = raw.entry_gap_pt;
+  }
+  if (raw.header_align === "start" || raw.header_align === "center") {
+    partial.header_align = raw.header_align;
+  }
+  if (raw.paper === "a4" || raw.paper === "us-letter") {
+    partial.paper = raw.paper;
+  }
+
+  return clampLayout(partial);
 }
 
 export function factDisplayTitle(

@@ -51,6 +51,7 @@ fn cv_override_isolated_between_cvs() {
             template_id: None,
             section_order: None,
             preserve_diacritics: None,
+            layout: None,
         })
         .unwrap();
     let cv_b = db
@@ -60,6 +61,7 @@ fn cv_override_isolated_between_cvs() {
             template_id: None,
             section_order: None,
             preserve_diacritics: None,
+            layout: None,
         })
         .unwrap();
     let item_a = db.add_cv_item(&cv_a.id, "positions", &pos.id, 0).unwrap();
@@ -86,6 +88,7 @@ fn add_cv_item_rejects_missing_or_deleted_fact() {
             template_id: None,
             section_order: None,
             preserve_diacritics: None,
+            layout: None,
         })
         .unwrap();
     let missing = db.add_cv_item(&cv.id, "positions", "nope", 0);
@@ -112,6 +115,7 @@ fn application_snapshot_immutable_after_fact_edit() {
             template_id: None,
             section_order: None,
             preserve_diacritics: None,
+            layout: None,
         })
         .unwrap();
     db.add_cv_item(&cv.id, "positions", &pos.id, 0).unwrap();
@@ -156,6 +160,7 @@ fn soft_deleted_facts_excluded_from_list_and_resolve() {
             template_id: None,
             section_order: None,
             preserve_diacritics: None,
+            layout: None,
         })
         .unwrap();
     db.add_cv_item(&cv.id, "positions", &pos.id, 0).unwrap();

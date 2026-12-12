@@ -1,8 +1,11 @@
 import { describe, expect, test } from "vitest";
 import type { CvItem } from "../api";
+import { DEFAULT_CV_LAYOUT } from "../api";
 import {
+  clampLayout,
   computeSortReorder,
   itemsForSection,
+  parseLayout,
   parseSectionOrder,
 } from "./cvHelpers";
 
@@ -41,6 +44,36 @@ describe("itemsForSection", () => {
     ] as CvItem[];
     const skills = itemsForSection(items, "skills");
     expect(skills.map((i) => i.id)).toEqual(["a", "b"]);
+  });
+});
+
+describe("parseLayout", () => {
+  test("empty object uses defaults", () => {
+    expect(parseLayout("{}")).toEqual(DEFAULT_CV_LAYOUT);
+  });
+
+  test("invalid JSON uses defaults", () => {
+    expect(parseLayout("not-json")).toEqual(DEFAULT_CV_LAYOUT);
+  });
+
+  test("merges partial values and ignores unknown keys", () => {
+    const layout = parseLayout(
+      '{"font_size_pt": 11, "extra": true, "margin_mm": 999}',
+    );
+    expect(layout.font_size_pt).toBe(11);
+    expect(layout.margin_mm).toBe(25);
+    expect(layout.line_height).toBe(DEFAULT_CV_LAYOUT.line_height);
+  });
+
+  test("clamps below minimum", () => {
+    expect(parseLayout('{"font_size_pt": 1}').font_size_pt).toBe(9);
+  });
+});
+
+describe("clampLayout", () => {
+  test("snaps line height to step", () => {
+    const layout = clampLayout({ line_height: 1.333 });
+    expect(layout.line_height).toBeCloseTo(1.35, 2);
   });
 });
 

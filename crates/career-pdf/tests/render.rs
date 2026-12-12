@@ -73,3 +73,15 @@ fn rejects_unsupported_language() {
         matches!(render_pdf(&doc), Err(RenderError::UnsupportedLanguage(lang)) if lang == "fr")
     );
 }
+
+#[test]
+fn svg_preview_pages_follow_layout() {
+    let mut doc = fixture(true);
+    let small = career_pdf::render_svg_pages(&doc).unwrap();
+    assert_eq!(small.len(), 1);
+    assert!(small[0].starts_with("<svg"));
+    doc.layout.font_size_pt = 12.0;
+    doc.layout.paper = "us-letter".into();
+    let big = career_pdf::render_svg_pages(&doc).unwrap();
+    assert_ne!(small[0], big[0]);
+}

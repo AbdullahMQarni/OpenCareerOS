@@ -163,5 +163,9 @@ CREATE TABLE applications (
 ";
 
 pub fn migrations() -> Migrations<'static> {
-    Migrations::new(vec![M::up(MIGRATION_SQL)])
+    Migrations::new(vec![
+        M::up(MIGRATION_SQL),
+        // v2: per-CV page layout knobs (font size, spacing, margins…), JSON object.
+        M::up("ALTER TABLE cv_versions ADD COLUMN layout_json TEXT NOT NULL DEFAULT '{}';"),
+    ])
 }
