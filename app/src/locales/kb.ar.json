@@ -1,3 +1,132 @@
 {
-  "kb": {}
+  "kb": {
+    "title": "قاعدة المعرفة",
+    "common": {
+      "add": "إضافة",
+      "edit": "تعديل",
+      "delete": "حذف",
+      "save": "حفظ",
+      "cancel": "إلغاء",
+      "retry": "إعادة المحاولة",
+      "loading": "جارٍ التحميل…",
+      "loadError": "تعذر تحميل البيانات.",
+      "saveError": "تعذر الحفظ. تم الاحتفاظ ببيانات النموذج.",
+      "deleteError": "تعذر الحذف. حاول مرة أخرى.",
+      "confirmDeleteTitle": "تأكيد الحذف",
+      "confirmDeleteBody": "هل تريد حذف «{{name}}»؟",
+      "present": "حتى الآن",
+      "dateOrder": "يجب أن يكون تاريخ النهاية في تاريخ البداية أو بعده",
+      "required": "هذا الحقل مطلوب",
+      "startDate": "تاريخ البداية",
+      "endDate": "تاريخ النهاية",
+      "description": "الوصف",
+      "url": "الرابط"
+    },
+    "experience": {
+      "achievements": "الإنجازات",
+      "addAchievement": "أضف إنجازًا",
+      "editAchievement": "تعديل الإنجاز",
+      "achievementText": "الإنجاز",
+      "achievementMetric": "الأثر أو الرقم (اختياري)",
+      "noAchievements": "لا توجد إنجازات مسجلة لهذه الخبرة بعد.",
+      "linkedSkills": "ربط مهارات",
+      "linkSkillsPlaceholder": "اختر مهارات لربطها بهذه الخبرة",
+      "linkSkillsSave": "ربط المهارات",
+      "skillsLinkedSession": "مهارات مربوطة في هذه الجلسة"
+    },
+    "tabs": {
+      "profile": "الملف الشخصي",
+      "skills": "المهارات",
+      "education": "التعليم",
+      "projects": "المشاريع",
+      "certificates": "الشهادات",
+      "languages": "اللغات"
+    },
+    "profile": {
+      "title": "بياناتك الشخصية",
+      "fullName": "الاسم الكامل",
+      "headline": "العنوان المهني",
+      "summary": "نبذة مختصرة",
+      "location": "المدينة",
+      "saveProfile": "حفظ الملف الشخصي",
+      "saved": "تم حفظ الملف الشخصي.",
+      "contactsTitle": "وسائل التواصل",
+      "addContact": "أضف وسيلة تواصل",
+      "editContact": "تعديل وسيلة التواصل",
+      "contactKind": "النوع",
+      "contactValue": "القيمة أو الرابط",
+      "contactLabel": "تسمية إضافية (اختياري)",
+      "emptyContactsTitle": "أضف وسيلة تواصل",
+      "emptyContactsBody": "سجّل بريدك أو رقمك أو حساباتك المهنية لتظهر في سيرتك.",
+      "kinds": {
+        "email": "البريد الإلكتروني",
+        "phone": "الهاتف",
+        "linkedin": "لينكدإن",
+        "website": "موقع شخصي",
+        "github": "جيت هاب",
+        "other": "أخرى"
+      }
+    },
+    "skills": {
+      "add": "أضف مهارة",
+      "edit": "تعديل المهارة",
+      "name": "اسم المهارة",
+      "category": "التصنيف",
+      "level": "المستوى",
+      "uncategorized": "مهارات عامة",
+      "emptyTitle": "ابدأ بإضافة مهاراتك",
+      "emptyBody": "سجّل مهاراتك التقنية والشخصية لتربطها بخبراتك وسيرتك الذاتية.",
+      "levels": {
+        "beginner": "مبتدئ",
+        "intermediate": "متوسط",
+        "advanced": "متقدم",
+        "expert": "خبير"
+      }
+    },
+    "education": {
+      "add": "أضف مؤهلًا",
+      "edit": "تعديل المؤهل",
+      "institution": "المؤسسة التعليمية",
+      "degree": "الدرجة العلمية",
+      "field": "التخصص",
+      "emptyTitle": "أضف مؤهلك العلمي",
+      "emptyBody": "سجّل جامعتك أو شهاداتك الأكاديمية هنا."
+    },
+    "projects": {
+      "add": "أضف مشروعًا",
+      "edit": "تعديل المشروع",
+      "name": "اسم المشروع",
+      "position": "مرتبط بخبرة (اختياري)",
+      "noPosition": "غير مرتبط بخبرة محددة",
+      "emptyTitle": "أضف أول مشروع",
+      "emptyBody": "وثّق مشاريعك الجانبية أو المهنية لإبراز أعمالك."
+    },
+    "certificates": {
+      "add": "أضف شهادة",
+      "edit": "تعديل الشهادة",
+      "name": "اسم الشهادة",
+      "issuer": "الجهة المانحة",
+      "issuedOn": "تاريخ الإصدار",
+      "expiresOn": "تاريخ الانتهاء",
+      "credentialUrl": "رابط التحقق",
+      "expiryOrder": "يجب أن يكون تاريخ الانتهاء في تاريخ الإصدار أو بعده",
+      "emptyTitle": "أضف شهاداتك المهنية",
+      "emptyBody": "سجّل الشهادات والدورات المعتمدة لتدعم ملفك."
+    },
+    "languages": {
+      "add": "أضف لغة",
+      "edit": "تعديل اللغة",
+      "name": "اللغة",
+      "proficiency": "مستوى الإتقان",
+      "emptyTitle": "أضف اللغات التي تتقنها",
+      "emptyBody": "وضّح لغاتك ومستوى إتقانك لكل منها.",
+      "levels": {
+        "native": "اللغة الأم",
+        "fluent": "طلاقة",
+        "professional": "مهني",
+        "intermediate": "متوسط",
+        "basic": "مبتدئ"
+      }
+    }
+  }
 }

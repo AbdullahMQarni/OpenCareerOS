@@ -1,3 +1,132 @@
 {
-  "kb": {}
+  "kb": {
+    "title": "Knowledge Base",
+    "common": {
+      "add": "Add",
+      "edit": "Edit",
+      "delete": "Delete",
+      "save": "Save",
+      "cancel": "Cancel",
+      "retry": "Retry",
+      "loading": "Loading…",
+      "loadError": "Could not load data.",
+      "saveError": "Could not save. Your form has been kept.",
+      "deleteError": "Could not delete. Please try again.",
+      "confirmDeleteTitle": "Confirm deletion",
+      "confirmDeleteBody": "Delete \"{{name}}\"?",
+      "present": "Present",
+      "dateOrder": "End date must be on or after start date",
+      "required": "This field is required",
+      "startDate": "Start date",
+      "endDate": "End date",
+      "description": "Description",
+      "url": "URL"
+    },
+    "experience": {
+      "achievements": "Achievements",
+      "addAchievement": "Add achievement",
+      "editAchievement": "Edit achievement",
+      "achievementText": "Achievement",
+      "achievementMetric": "Impact or metric (optional)",
+      "noAchievements": "No achievements recorded for this role yet.",
+      "linkedSkills": "Link skills",
+      "linkSkillsPlaceholder": "Select skills to link to this role",
+      "linkSkillsSave": "Link skills",
+      "skillsLinkedSession": "Linked in this session"
+    },
+    "tabs": {
+      "profile": "Profile",
+      "skills": "Skills",
+      "education": "Education",
+      "projects": "Projects",
+      "certificates": "Certificates",
+      "languages": "Languages"
+    },
+    "profile": {
+      "title": "Personal profile",
+      "fullName": "Full name",
+      "headline": "Headline",
+      "summary": "Summary",
+      "location": "Location",
+      "saveProfile": "Save profile",
+      "saved": "Profile saved.",
+      "contactsTitle": "Contacts",
+      "addContact": "Add contact",
+      "editContact": "Edit contact",
+      "contactKind": "Kind",
+      "contactValue": "Value or URL",
+      "contactLabel": "Label (optional)",
+      "emptyContactsTitle": "Add a contact",
+      "emptyContactsBody": "Keep your email, phone, or professional links ready for your CVs.",
+      "kinds": {
+        "email": "Email",
+        "phone": "Phone",
+        "linkedin": "LinkedIn",
+        "website": "Website",
+        "github": "GitHub",
+        "other": "Other"
+      }
+    },
+    "skills": {
+      "add": "Add skill",
+      "edit": "Edit skill",
+      "name": "Skill name",
+      "category": "Category",
+      "level": "Level",
+      "uncategorized": "General",
+      "emptyTitle": "Start adding your skills",
+      "emptyBody": "Record technical and soft skills to link them to your roles and CVs.",
+      "levels": {
+        "beginner": "Beginner",
+        "intermediate": "Intermediate",
+        "advanced": "Advanced",
+        "expert": "Expert"
+      }
+    },
+    "education": {
+      "add": "Add education",
+      "edit": "Edit education",
+      "institution": "Institution",
+      "degree": "Degree",
+      "field": "Field of study",
+      "emptyTitle": "Add your education",
+      "emptyBody": "Record your university degrees or academic programs here."
+    },
+    "projects": {
+      "add": "Add project",
+      "edit": "Edit project",
+      "name": "Project name",
+      "position": "Linked position (optional)",
+      "noPosition": "Not linked to a specific role",
+      "emptyTitle": "Add your first project",
+      "emptyBody": "Document your side or work projects to highlight what you built."
+    },
+    "certificates": {
+      "add": "Add certificate",
+      "edit": "Edit certificate",
+      "name": "Certificate name",
+      "issuer": "Issuer",
+      "issuedOn": "Issued on",
+      "expiresOn": "Expires on",
+      "credentialUrl": "Credential URL",
+      "expiryOrder": "Expiry date must be on or after issue date",
+      "emptyTitle": "Add your certificates",
+      "emptyBody": "Record professional certifications and accredited courses."
+    },
+    "languages": {
+      "add": "Add language",
+      "edit": "Edit language",
+      "name": "Language",
+      "proficiency": "Proficiency",
+      "emptyTitle": "Add languages you speak",
+      "emptyBody": "List your languages and proficiency level for each.",
+      "levels": {
+        "native": "Native",
+        "fluent": "Fluent",
+        "professional": "Professional",
+        "intermediate": "Intermediate",
+        "basic": "Basic"
+      }
+    }
+  }
 }

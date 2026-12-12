@@ -1,9 +1,7 @@
 import {
-  Alert,
   Box,
   Button,
   Group,
-  Modal,
   SimpleGrid,
   Stack,
   Text,
@@ -19,26 +17,38 @@ import { useTranslation } from "react-i18next";
 import {
   type AppInfo,
   appInfo,
-  createPosition,
-  listPositions,
+  getProfile,
+  kbCreate,
+  kbList,
   type Position,
+  type Profile,
 } from "./api";
 import { AppLayout, LanguageToggle, type PageId } from "./components/AppLayout";
 import { EmptyState } from "./components/EmptyState";
+import { ErrorAlert } from "./components/ErrorAlert";
+import { FormModal } from "./components/FormModal";
 import { Hero } from "./components/Hero";
 import { RecordCard } from "./components/RecordCard";
 import { StatCard } from "./components/StatCard";
 import {
   formatHijriAndGregorian,
   formatNumber,
+  formatPercent,
   formatYearMonth,
-  greeting,
   yearOf,
 } from "./format";
 import { languageStorageKey } from "./i18n";
+import {
+  computeProfileCompleteness,
+  extractErrorMessage,
+  formatGreetingWithName,
+  isDateRangeValid,
+  normalizeOptional,
+} from "./kb";
 import { type Language, languageDirection, resolveLanguage } from "./language";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
 import { CvsPage } from "./pages/CvsPage";
+import { ExperiencePage } from "./pages/ExperiencePage";
 import { KnowledgePage } from "./pages/KnowledgePage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -51,11 +61,15 @@ export default function App() {
   const [activePage, setActivePage] = useState<PageId>("home");
   const [addModalOpen, setAddModalOpen] = useState(false);
   const [positions, setPositions] = useState<Position[]>([]);
+  const [skillsCount, setSkillsCount] = useState(0);
+  const [contactsCount, setContactsCount] = useState(0);
+  const [educationCount, setEducationCount] = useState(0);
+  const [profile, setProfile] = useState<Profile | null>(null);
   const [info, setInfo] = useState<AppInfo | null>(null);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
   const form = useForm({
     initialValues: {
@@ -69,9 +83,7 @@ export default function App() {
     validate: {
       title: (value) => (value.trim() ? null : t("titleRequired")),
       end_date: (value, values) =>
-        value && values.start_date && value < values.start_date
-          ? t("dateOrder")
-          : null,
+        isDateRangeValid(values.start_date, value) ? null : t("dateOrder"),
     },
   });
 
@@ -96,49 +108,75 @@ export default function App() {
     [i18n, language],
   );
 
-  const load = useCallback(async () => {
+  const loadSummary = useCallback(async () => {
     setLoading(true);
-    setLoadFailed(false);
+    setLoadError(null);
     try {
-      const [items, details] = await Promise.all([listPositions(), appInfo()]);
-      setPositions(items);
+      const [
+        posRows,
+        skillRows,
+        contactRows,
+        educationRows,
+        profileRow,
+        details,
+      ] = await Promise.all([
+        kbList("positions"),
+        kbList("skills"),
+        kbList("contacts"),
+        kbList("education"),
+        getProfile(),
+        appInfo(),
+      ]);
+      setPositions(posRows);
+      setSkillsCount(skillRows.length);
+      setContactsCount(contactRows.length);
+      setEducationCount(educationRows.length);
+      setProfile(profileRow);
       setInfo(details);
-    } catch {
-      setLoadFailed(true);
+    } catch (err) {
+      setLoadError(extractErrorMessage(err, t("loadError")));
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [t]);
 
   useEffect(() => {
-    void load();
-  }, [load]);
+    if (activePage === "home") {
+      void loadSummary();
+    }
+  }, [activePage, loadSummary]);
 
   const save = form.onSubmit(async (values) => {
     setSaving(true);
-    setSaveFailed(false);
+    setSaveError(null);
     try {
-      await createPosition({
+      await kbCreate("positions", {
         title: values.title.trim(),
-        organization: values.organization.trim() || null,
-        location: values.location.trim() || null,
+        organization: normalizeOptional(values.organization),
+        location: normalizeOptional(values.location),
         start_date: values.start_date || null,
         end_date: values.end_date || null,
-        description: values.description.trim() || null,
+        description: normalizeOptional(values.description),
         lang: language,
       });
       form.reset();
       setAddModalOpen(false);
-      await load();
-    } catch {
-      setSaveFailed(true);
+      await loadSummary();
+    } catch (err) {
+      setSaveError(extractErrorMessage(err, t("saveError")));
     } finally {
       setSaving(false);
     }
   });
 
   const now = new Date();
-  const greetingLine = `${greeting(now, language)} · ${formatHijriAndGregorian(now, language)}`;
+  const greetingLine = `${formatGreetingWithName(now, language, profile?.full_name)} · ${formatHijriAndGregorian(now, language)}`;
+  const completeness = computeProfileCompleteness({
+    profile,
+    contactsCount,
+    educationCount,
+    skillsCount,
+  });
 
   const mobileTopBar = !isDesktop ? (
     <Group justify="space-between" align="center" mb="xs">
@@ -211,48 +249,6 @@ export default function App() {
     );
   };
 
-  const renderPositionsSection = (limit?: number) => {
-    const visiblePositions =
-      typeof limit === "number" ? positions.slice(0, limit) : positions;
-
-    return (
-      <Stack gap="md" aria-live="polite">
-        {loadFailed && (
-          <Alert
-            role="alert"
-            radius="lg"
-            style={{
-              backgroundColor: "var(--ocos-coral-tint)",
-              color: "var(--ocos-coral-tint-text)",
-            }}
-          >
-            <Group justify="space-between" align="center" wrap="wrap">
-              <Text size="sm">{t("loadError")}</Text>
-              <Button variant="outline" size="sm" onClick={() => void load()}>
-                {t("retry")}
-              </Button>
-            </Group>
-          </Alert>
-        )}
-
-        {loading ? (
-          <Text c="var(--ocos-text-muted)">{t("loading")}</Text>
-        ) : !loadFailed && visiblePositions.length === 0 ? (
-          <EmptyState
-            title={t("emptyTitle")}
-            body={t("empty")}
-            actionLabel={t("addPosition")}
-            onAction={() => setAddModalOpen(true)}
-          />
-        ) : (
-          <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
-            {visiblePositions.map(renderPositionCard)}
-          </SimpleGrid>
-        )}
-      </Stack>
-    );
-  };
-
   const renderPage = () => {
     switch (activePage) {
       case "home":
@@ -262,7 +258,10 @@ export default function App() {
               greetingLine={greetingLine}
               headline={t("home.headline")}
               actionLabel={t("addPosition")}
-              onAction={() => setAddModalOpen(true)}
+              onAction={() => {
+                setSaveError(null);
+                setAddModalOpen(true);
+              }}
               topSlot={mobileTopBar}
             />
             <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
@@ -272,33 +271,51 @@ export default function App() {
                 value={formatNumber(positions.length, language)}
               />
               <StatCard
+                variant="neutral"
+                label={t("stats.skills")}
+                value={formatNumber(skillsCount, language)}
+              />
+              <StatCard
                 variant="sage"
                 label={t("stats.completeness")}
-                value="—"
+                value={formatPercent(completeness, language)}
+                progress={completeness}
               />
-              <StatCard variant="neutral" label={t("stats.cvs")} value="—" />
             </SimpleGrid>
-            <Stack gap="md">
+            <Stack gap="md" aria-live="polite">
               <Title order={2}>{t("home.recentExperience")}</Title>
-              {renderPositionsSection(4)}
+              {loadError && (
+                <ErrorAlert
+                  message={loadError}
+                  retryLabel={t("retry")}
+                  onRetry={() => void loadSummary()}
+                />
+              )}
+              {loading ? (
+                <Text c="var(--ocos-text-muted)">{t("loading")}</Text>
+              ) : !loadError && positions.length === 0 ? (
+                <EmptyState
+                  title={t("emptyTitle")}
+                  body={t("empty")}
+                  actionLabel={t("addPosition")}
+                  onAction={() => {
+                    setSaveError(null);
+                    setAddModalOpen(true);
+                  }}
+                />
+              ) : (
+                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+                  {positions.slice(0, 4).map(renderPositionCard)}
+                </SimpleGrid>
+              )}
             </Stack>
           </Stack>
         );
 
       case "experience":
         return (
-          <Stack gap="xl">
-            <Hero
-              greetingLine={greetingLine}
-              headline={t("positions")}
-              actionLabel={t("addPosition")}
-              onAction={() => setAddModalOpen(true)}
-              topSlot={mobileTopBar}
-            />
-            {renderPositionsSection()}
-          </Stack>
+          <ExperiencePage greetingLine={greetingLine} topSlot={mobileTopBar} />
         );
-
       case "knowledge":
         return (
           <KnowledgePage greetingLine={greetingLine} topSlot={mobileTopBar} />
@@ -351,43 +368,17 @@ export default function App() {
         )}
       </Stack>
 
-      <Modal
+      <FormModal
         opened={addModalOpen}
         onClose={() => {
           setAddModalOpen(false);
-          setSaveFailed(false);
+          setSaveError(null);
         }}
         title={t("newPosition")}
-        radius="lg"
-        size="lg"
-        styles={{
-          content: {
-            backgroundColor: "var(--ocos-paper)",
-          },
-          header: {
-            backgroundColor: "var(--ocos-paper)",
-          },
-          title: {
-            fontFamily: "var(--mantine-font-family-headings)",
-            fontWeight: 800,
-            fontSize: "20px",
-          },
-        }}
+        error={saveError}
       >
         <form onSubmit={save}>
           <Stack gap="md">
-            {saveFailed && (
-              <Alert
-                role="alert"
-                radius="md"
-                style={{
-                  backgroundColor: "var(--ocos-coral-tint)",
-                  color: "var(--ocos-coral-tint-text)",
-                }}
-              >
-                {t("saveError")}
-              </Alert>
-            )}
             <TextInput
               label={t("title")}
               required
@@ -408,15 +399,13 @@ export default function App() {
             </SimpleGrid>
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <TextInput
-                type="date"
+                type="month"
                 label={t("startDate")}
-                dir="auto"
                 {...form.getInputProps("start_date")}
               />
               <TextInput
-                type="date"
+                type="month"
                 label={t("endDate")}
-                dir="auto"
                 {...form.getInputProps("end_date")}
               />
             </SimpleGrid>
@@ -441,7 +430,7 @@ export default function App() {
             </Group>
           </Stack>
         </form>
-      </Modal>
+      </FormModal>
     </AppLayout>
   );
 }
