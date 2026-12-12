@@ -7,9 +7,10 @@
     "primary": "Primary navigation",
     "home": "Home",
     "experience": "Experience",
-    "skills": "Skills",
     "cvs": "CVs",
-    "applications": "Applications"
+    "applications": "Applications",
+    "knowledge": "Knowledge",
+    "settings": "Settings"
   },
   "home": {
     "headline": "Your career, in order",

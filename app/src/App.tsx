@@ -37,6 +37,10 @@ import {
 } from "./format";
 import { languageStorageKey } from "./i18n";
 import { type Language, languageDirection, resolveLanguage } from "./language";
+import { ApplicationsPage } from "./pages/ApplicationsPage";
+import { CvsPage } from "./pages/CvsPage";
+import { KnowledgePage } from "./pages/KnowledgePage";
+import { SettingsPage } from "./pages/SettingsPage";
 
 export default function App() {
   const { t, i18n } = useTranslation();
@@ -295,49 +299,22 @@ export default function App() {
           </Stack>
         );
 
-      case "skills":
+      case "knowledge":
         return (
-          <Stack gap="xl">
-            <Hero
-              greetingLine={greetingLine}
-              headline={t("comingSoon.skillsHeadline")}
-              topSlot={mobileTopBar}
-            />
-            <EmptyState
-              title={t("comingSoon.title")}
-              body={t("comingSoon.body")}
-            />
-          </Stack>
+          <KnowledgePage greetingLine={greetingLine} topSlot={mobileTopBar} />
         );
-
       case "cvs":
-        return (
-          <Stack gap="xl">
-            <Hero
-              greetingLine={greetingLine}
-              headline={t("comingSoon.cvsHeadline")}
-              topSlot={mobileTopBar}
-            />
-            <EmptyState
-              title={t("comingSoon.title")}
-              body={t("comingSoon.body")}
-            />
-          </Stack>
-        );
-
+        return <CvsPage greetingLine={greetingLine} topSlot={mobileTopBar} />;
       case "applications":
         return (
-          <Stack gap="xl">
-            <Hero
-              greetingLine={greetingLine}
-              headline={t("comingSoon.applicationsHeadline")}
-              topSlot={mobileTopBar}
-            />
-            <EmptyState
-              title={t("comingSoon.title")}
-              body={t("comingSoon.body")}
-            />
-          </Stack>
+          <ApplicationsPage
+            greetingLine={greetingLine}
+            topSlot={mobileTopBar}
+          />
+        );
+      case "settings":
+        return (
+          <SettingsPage greetingLine={greetingLine} topSlot={mobileTopBar} />
         );
     }
   };

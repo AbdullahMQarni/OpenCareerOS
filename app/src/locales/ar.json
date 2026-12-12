@@ -7,9 +7,10 @@
     "primary": "التنقل الرئيسي",
     "home": "الرئيسية",
     "experience": "الخبرات",
-    "skills": "المهارات",
     "cvs": "السير الذاتية",
-    "applications": "الطلبات"
+    "applications": "الطلبات",
+    "knowledge": "المعرفة",
+    "settings": "الإعدادات"
   },
   "home": {
     "headline": "مسيرتك المهنية",

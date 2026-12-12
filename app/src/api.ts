@@ -1,21 +1,17 @@
 import { invoke } from "@tauri-apps/api/core";
 
 // Hand-written mirrors of the Rust command payloads and career-core models.
+// This file is the frontend <-> backend contract (app/src-tauri/src/lib.rs).
+
 export interface AppInfo {
   version: string;
   db_path: string;
   schema_version: number;
 }
 
-export interface Position {
+/** Columns every stored row has. */
+export interface Row {
   id: string;
-  title: string;
-  organization: string;
-  location: string;
-  start_date: string;
-  end_date: string | null;
-  description: string;
-  lang: string | null;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
@@ -30,8 +26,226 @@ export interface NewPosition {
   description?: string | null;
   lang?: string | null;
 }
+export interface Position extends Row {
+  title: string;
+  organization: string;
+  location: string;
+  start_date: string;
+  end_date: string | null;
+  description: string;
+  lang: string | null;
+}
+
+export interface NewSkill {
+  name: string;
+  category?: string | null;
+  level?: string | null;
+}
+export interface NewAchievement {
+  text: string;
+  metric?: string | null;
+  position_id?: string | null;
+  project_id?: string | null;
+}
+export interface NewEducation {
+  institution: string;
+  degree?: string | null;
+  field?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  description?: string | null;
+  lang?: string | null;
+}
+export interface NewLanguage {
+  name: string;
+  proficiency?: string | null;
+}
+export interface NewProject {
+  name: string;
+  description?: string | null;
+  url?: string | null;
+  start_date?: string | null;
+  end_date?: string | null;
+  position_id?: string | null;
+}
+export interface NewCertificate {
+  name: string;
+  issuer?: string | null;
+  issued_on?: string | null;
+  expires_on?: string | null;
+  credential_url?: string | null;
+}
+export interface NewContact {
+  kind: string; // email | phone | linkedin | website | github | other
+  value: string;
+  label?: string | null;
+}
+export interface NewApplication {
+  company: string;
+  role?: string | null;
+  url?: string | null;
+  status: ApplicationStatus;
+  applied_on?: string | null;
+  next_action?: string | null;
+  next_action_on?: string | null;
+  notes?: string | null;
+  cv_version_id?: string | null;
+}
+export type ApplicationStatus =
+  "saved" | "applied" | "interview" | "offer" | "rejected" | "withdrawn";
+
+export interface NewProfile {
+  full_name?: string | null;
+  headline?: string | null;
+  summary?: string | null;
+  location?: string | null;
+  lang?: string | null;
+}
+
+/** Stored rows: input fields (optional ones come back as string or null) + Row. */
+type Stored<T> = Row & { [K in keyof T]-?: Exclude<T[K], undefined> };
+
+export type Skill = Stored<NewSkill>;
+export type Achievement = Stored<NewAchievement>;
+export type Education = Stored<NewEducation>;
+export type Language = Stored<NewLanguage>;
+export type Project = Stored<NewProject>;
+export type Certificate = Stored<NewCertificate>;
+export type Contact = Stored<NewContact>;
+export type Profile = Stored<NewProfile>;
+export interface Application extends Stored<NewApplication> {
+  cv_snapshot_json: string | null;
+}
+
+/** Generic knowledge-base entities served by kb_* commands. */
+export interface KbEntities {
+  positions: [NewPosition, Position];
+  skills: [NewSkill, Skill];
+  achievements: [NewAchievement, Achievement];
+  education: [NewEducation, Education];
+  languages: [NewLanguage, Language];
+  projects: [NewProject, Project];
+  certificates: [NewCertificate, Certificate];
+  contacts: [NewContact, Contact];
+  applications: [NewApplication, Application];
+}
+export type KbEntity = keyof KbEntities;
+
+export const kbList = <E extends KbEntity>(entity: E) =>
+  invoke<KbEntities[E][1][]>("kb_list", { entity });
+export const kbCreate = <E extends KbEntity>(
+  entity: E,
+  input: KbEntities[E][0],
+) => invoke<KbEntities[E][1]>("kb_create", { entity, input });
+export const kbUpdate = <E extends KbEntity>(
+  entity: E,
+  id: string,
+  input: KbEntities[E][0],
+) => invoke<KbEntities[E][1]>("kb_update", { entity, id, input });
+/** Soft delete (tombstone). */
+export const kbDelete = (entity: KbEntity, id: string) =>
+  invoke<void>("kb_delete", { entity, id });
+
+export const linkPositionSkill = (positionId: string, skillId: string) =>
+  invoke<void>("link_position_skill", { positionId, skillId });
+
+export const getProfile = () => invoke<Profile | null>("profile_get");
+export const upsertProfile = (input: NewProfile) =>
+  invoke<Profile>("profile_upsert", { input });
+
+// ---- CVs ----
+export type CvFactType =
+  | "positions"
+  | "education"
+  | "skills"
+  | "languages"
+  | "projects"
+  | "certificates"
+  | "achievements";
+
+export interface NewCvVersion {
+  name: string;
+  language: "ar" | "en";
+  template_id?: string | null;
+  section_order?: CvFactType[] | null;
+  preserve_diacritics?: boolean | null;
+}
+export interface CvVersion extends Row {
+  name: string;
+  language: string;
+  template_id: string;
+  section_order: string; // JSON array text
+  preserve_diacritics: boolean;
+}
+export interface CvItem extends Row {
+  cv_id: string;
+  fact_type: CvFactType;
+  fact_id: string;
+  overrides_json: string | null;
+  hidden: boolean;
+  sort_order: number;
+}
+export interface ResolvedCvItem {
+  fact_type: CvFactType;
+  fact_id: string;
+  sort_order: number;
+  data: Record<string, unknown>; // fact fields with overrides applied
+}
+export interface ResolvedCv {
+  cv_id: string;
+  name: string;
+  language: string;
+  template_id: string;
+  section_order: CvFactType[];
+  preserve_diacritics: boolean;
+  items: ResolvedCvItem[];
+}
+
+export const cvList = () => invoke<CvVersion[]>("cv_list");
+export const cvCreate = (input: NewCvVersion) =>
+  invoke<CvVersion>("cv_create", { input });
+export const cvUpdate = (id: string, input: NewCvVersion) =>
+  invoke<CvVersion>("cv_update", { id, input });
+export const cvDelete = (id: string) => invoke<void>("cv_delete", { id });
+export const cvItems = (cvId: string) => invoke<CvItem[]>("cv_items", { cvId });
+export const cvItemAdd = (
+  cvId: string,
+  factType: CvFactType,
+  factId: string,
+  sortOrder: number,
+) => invoke<CvItem>("cv_item_add", { cvId, factType, factId, sortOrder });
+export const cvItemUpdate = (
+  id: string,
+  input: { hidden?: boolean; sort_order?: number },
+) => invoke<CvItem>("cv_item_update", { id, input });
+/** Per-CV text override of fact fields, e.g. {"description": "..."}; null field = clear. */
+export const cvItemSetOverride = (
+  id: string,
+  overrides: Record<string, unknown>,
+) => invoke<void>("cv_item_set_override", { id, overrides });
+export const cvItemDelete = (id: string) =>
+  invoke<void>("cv_item_delete", { id });
+export const cvResolve = (cvId: string) =>
+  invoke<ResolvedCv>("cv_resolve", { cvId });
+/** Opens a native save dialog; resolves to the saved path, or null if cancelled. */
+export const cvExportPdf = (cvId: string) =>
+  invoke<string | null>("cv_export_pdf", { cvId });
+/** Freezes the resolved CV into the application (cv_snapshot_json). */
+export const applicationSnapshot = (applicationId: string, cvId: string) =>
+  invoke<void>("application_snapshot", { applicationId, cvId });
+
+// ---- Backup ----
+export interface ImportReport {
+  counts: Record<string, number>;
+}
+/** Save dialog -> writes full JSON backup. Resolves to path or null if cancelled. */
+export const backupExport = () => invoke<string | null>("backup_export");
+/** Open dialog -> REPLACES all data with the backup. Confirm with the user first. */
+export const backupImport = () => invoke<ImportReport | null>("backup_import");
 
 export const appInfo = () => invoke<AppInfo>("app_info");
-export const listPositions = () => invoke<Position[]>("list_positions");
+
+// Back-compat wrappers used by the Experience page.
+export const listPositions = () => kbList("positions");
 export const createPosition = (input: NewPosition) =>
-  invoke<Position>("create_position", { input });
+  kbCreate("positions", input);

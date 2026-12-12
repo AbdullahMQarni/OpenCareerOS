@@ -3,6 +3,10 @@ import { initReactI18next } from "react-i18next";
 import { resolveLanguage } from "./language";
 import ar from "./locales/ar.json";
 import en from "./locales/en.json";
+import kbAr from "./locales/kb.ar.json";
+import kbEn from "./locales/kb.en.json";
+import workAr from "./locales/work.ar.json";
+import workEn from "./locales/work.en.json";
 
 export const languageStorageKey = "opencareeros.language";
 
@@ -17,7 +21,10 @@ function initialLanguage() {
 }
 
 await i18n.use(initReactI18next).init({
-  resources: { en: { translation: en }, ar: { translation: ar } },
+  resources: {
+    en: { translation: { ...en, ...kbEn, ...workEn } },
+    ar: { translation: { ...ar, ...kbAr, ...workAr } },
+  },
   lng: initialLanguage(),
   fallbackLng: "en",
   supportedLngs: ["en", "ar"],

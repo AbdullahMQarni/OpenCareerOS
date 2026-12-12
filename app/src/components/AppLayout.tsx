@@ -9,9 +9,11 @@ import {
   HomeIcon,
   LayersIcon,
   SendIcon,
+  SettingsIcon,
 } from "./icons";
 
-export type PageId = "home" | "experience" | "skills" | "cvs" | "applications";
+export type PageId =
+  "home" | "experience" | "knowledge" | "cvs" | "applications" | "settings";
 
 interface NavItem {
   id: PageId;
@@ -22,9 +24,10 @@ interface NavItem {
 const desktopNavItems: NavItem[] = [
   { id: "home", labelKey: "nav.home", Icon: HomeIcon },
   { id: "experience", labelKey: "nav.experience", Icon: BriefcaseIcon },
-  { id: "skills", labelKey: "nav.skills", Icon: LayersIcon },
+  { id: "knowledge", labelKey: "nav.knowledge", Icon: LayersIcon },
   { id: "cvs", labelKey: "nav.cvs", Icon: FileTextIcon },
   { id: "applications", labelKey: "nav.applications", Icon: SendIcon },
+  { id: "settings", labelKey: "nav.settings", Icon: SettingsIcon },
 ];
 
 const mobileNavItems: NavItem[] = [
