@@ -1,6 +1,6 @@
 [package]
 name = "opencareeros"
-version = "0.1.0"
+version = "0.2.0"
 edition.workspace = true
 license.workspace = true
 description = "OpenCareerOS local-first career app"
@@ -21,3 +21,7 @@ career-pdf = { path = "../../crates/career-pdf" }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tauri-plugin-dialog = "~2"
+
+[target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
+tauri-plugin-updater = "2"
+tauri-plugin-process = "2"

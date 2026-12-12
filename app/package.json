@@ -1,6 +1,6 @@
 {
   "name": "opencareeros",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "engines": {
@@ -23,6 +23,8 @@
     "@mantine/form": "^8.3.0",
     "@mantine/hooks": "^8.3.0",
     "@tauri-apps/api": "~2.13.0",
+    "@tauri-apps/plugin-process": "^2.4.0",
+    "@tauri-apps/plugin-updater": "^2.14.1",
     "i18next": "^27.2.12",
     "react": "^19.0.0",
     "react-dom": "^19.0.0",

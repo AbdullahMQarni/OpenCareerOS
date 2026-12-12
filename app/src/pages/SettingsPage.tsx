@@ -19,6 +19,7 @@ import {
   type ImportReport,
 } from "../api";
 import { Hero } from "../components/Hero";
+import { UpdateCard } from "../components/UpdateCard";
 import { formatNumber } from "../format";
 import { resolveLanguage } from "../language";
 
@@ -184,6 +185,8 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
           </Group>
         </Stack>
       </Box>
+
+      <UpdateCard />
 
       <Box
         style={{

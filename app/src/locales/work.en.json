@@ -122,6 +122,14 @@
     "privacyNote": "Your data stays on your device only",
     "loading": "Loading…",
     "loadError": "Could not load app info.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "updateTitle": "Updates",
+    "updateCheck": "Check for updates",
+    "updateNone": "You're on the latest version.",
+    "updateAvailable": "New version available: {{version}}",
+    "updateInstall": "Update now",
+    "updateInstalling": "Downloading and installing… the app will restart automatically.",
+    "updateError": "Couldn't check for or install the update. Check your connection and try again.",
+    "updateDataNote": "Updating never touches your data; it stays on your device."
   }
 }
