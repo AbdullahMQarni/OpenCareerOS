@@ -1,0 +1,25 @@
+{
+  "language": "en",
+  "preserve_diacritics": false,
+  "name": "Sara Abdullah Almansour",
+  "headline": "Digital Operations Specialist",
+  "contact": ["sara@example.com", "+966 500 000 000", "https://example.com", "Jeddah, Saudi Arabia"],
+  "summary": "Digital operations specialist improving workflows and bilingual reporting in Arabic and English. This fictional CV tests rendering and machine-readable text extraction.",
+  "sections": [
+    {
+      "title": "Experience",
+      "entries": [
+        {"title": "Digital Operations Specialist", "subtitle": "Digital Age — Jeddah", "dates": "2021–2024", "bullets": ["Built bilingual reporting workflows.", "Improved delivery quality across 12 teams.", "Reduced manual reporting time by 35%."]},
+        {"title": "Data Analyst", "subtitle": "Fictional Company", "dates": "2020–2021", "bullets": ["Built project dashboards and validated source data."]}
+      ]
+    },
+    {
+      "title": "Education",
+      "entries": [{"title": "BSc Information Systems", "subtitle": "Fictional University", "dates": "2020", "bullets": []}]
+    },
+    {
+      "title": "Skills",
+      "entries": [{"title": "Data analysis and project management", "subtitle": "Arabic and English", "dates": "", "bullets": []}]
+    }
+  ]
+}

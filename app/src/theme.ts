@@ -136,7 +136,6 @@ export function createAppTheme(language: Language) {
         },
         styles: {
           input: {
-            minHeight: "44px",
             backgroundColor: "var(--ocos-paper)",
             borderColor: "var(--ocos-sand)",
             color: "var(--ocos-text)",
