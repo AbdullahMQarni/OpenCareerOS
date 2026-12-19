@@ -18,8 +18,13 @@ volunteer project, so no response time is promised.
 
 OpenCareerOS is local-first. Your career data is yours:
 
-- All data is stored in a SQLite database on the device. There is no account
-  and no server-side copy of your data.
+- All data is stored in a SQLite database on the device
+  (`opencareeros.db` in the OS app-data folder under
+  `io.github.opencareeros.app`; the Settings page shows the exact path). There
+  is no account and no server-side copy of your data.
+- The only network request the app makes today is the update check and
+  download from GitHub Releases, and only when you press the update button. No
+  career data is sent.
 - When AI features arrive, they are optional and use your own provider API keys
   (BYOK). API keys are stored in the OS keychain, never in plain files.
 - No telemetry containing career data is collected or sent. Career facts,
@@ -27,6 +32,4 @@ OpenCareerOS is local-first. Your career data is yours:
 
 ## Supported versions
 
-None yet. The project is pre-alpha: only feasibility spikes exist and there is
-no installable release. Once releases begin, supported versions will be listed
-here.
+Only the latest release is supported. Fixes ship as a new release.

@@ -1,7 +1,8 @@
 # Contributing
 
-OpenCareerOS is pre-alpha: only feasibility spikes exist and there is no app to
-build yet. Contributions are still welcome — read this whole file first.
+Contributions are welcome — read this whole file first. Setup and build steps
+are in the [README](README.md#build-from-source); template authoring is in
+[docs/templates.md](docs/templates.md).
 
 ## Start with an issue
 
@@ -21,9 +22,28 @@ Use Conventional Commits: `feat:`, `fix:`, `docs:`, `refactor:`, `test:`,
 
 ## Gates before a PR
 
-The real gates (lint, typecheck, tests, builds) will be documented here once
-the app scaffold exists. Until then, a spike PR must at least state how it was
-verified.
+Branch from `main` and open the PR against `main`. CI must be green; run the
+same gates locally first (build the frontend once so cargo can embed it):
+
+```sh
+cd app && npm ci && npm run build && cd ..
+cargo fmt --all --check
+cargo clippy --workspace --all-targets -- -D warnings
+cargo test --workspace
+cd app && npm run lint && npm run format:check && npm run typecheck && npm test
+```
+
+Requires Rust stable (`rustfmt`, `clippy`) and Node.js 24+.
+
+## Releases (maintainers)
+
+A release bumps the version in all of: `app/package.json`,
+`app/package-lock.json` (two entries), `app/src-tauri/tauri.conf.json`,
+`app/src-tauri/Cargo.toml` and the `opencareeros` entry in `Cargo.lock`. Commit
+`chore(release): vX.Y.Z — <what>`, tag `vX.Y.Z`, push `main` and the tag;
+`release.yml` builds the installers and the signed updater manifest
+(`latest.json`). It needs the repo secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Arabic and RTL
 

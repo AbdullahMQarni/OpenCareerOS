@@ -24,15 +24,20 @@ MIT licensed. Arabic and English, with proper RTL and LTR layout.
 
 ## Status
 
-Pre-alpha. There is no app to install yet. Two feasibility spikes are in
-progress under `spikes/`:
+Early releases. The desktop app (Windows, Linux, macOS) is built from this
+repo and published on
+[GitHub Releases](https://github.com/AbdullahMQarni/OpenCareerOS/releases).
+An Android project is generated under `app/src-tauri/gen/android` (debug APK
+builds from source, see below); iOS is not started.
 
-- `spikes/typst-pdf/` — Arabic text extraction from Typst-generated PDFs.
-- `spikes/tauri-android/` — Android build on Windows.
+## Install
 
-The stack below is provisional until the spikes pass.
+Download the Windows (`.msi` / `.exe`), Linux (`.deb` / `.rpm` / `.AppImage`)
+or macOS (`.dmg`) installer from GitHub Releases. The app only checks for
+updates when you press the update button in Settings. Android: build from
+source (below).
 
-## Planned stack
+## Stack
 
 From [docs/decisions/0001-stack.md](docs/decisions/0001-stack.md):
 
@@ -75,7 +80,8 @@ Platform prerequisites are listed in the [Tauri guide](https://v2.tauri.app/star
 - **Windows:** MSVC Build Tools with the Desktop development with C++ workload
   and WebView2 Runtime.
 - **Linux (Ubuntu/Debian):** `libwebkit2gtk-4.1-dev`,
-  `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, and build essentials.
+  `libayatana-appindicator3-dev`, `librsvg2-dev`, `patchelf`, `build-essential`,
+  `libssl-dev`, `libxdo-dev`.
 - **macOS:** Xcode Command Line Tools.
 
 From a fresh clone:
@@ -99,25 +105,44 @@ cd app
 npm run tauri build -- --debug --no-bundle
 ```
 
-Validation from the repository root:
+Validation (the same gates CI runs). Build the frontend first: cargo compiles
+`app/src-tauri`, which embeds `app/dist`.
 
 ```sh
+cd app
+npm ci
+npm run build
+cd ..
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
 cargo test --workspace
 cd app
-npm ci
 npm run lint
 npm run format:check
 npm run typecheck
 npm test
-npm run build
 ```
 
-`npm run build` builds the frontend only. Rust artifacts and the desktop
-binary are in the root `target/` directory. Android and iOS project generation
-is deferred; no mobile SDK is required for desktop development. iOS requires
-macOS and Xcode when mobile builds are added.
+Rust artifacts and the desktop binary are in the root `target/` directory
+(`target/debug/opencareeros`). `npm run tauri build` writes installers to
+`target/release/bundle/`; because `createUpdaterArtifacts` is on, a full
+bundle needs the updater signing key in `TAURI_SIGNING_PRIVATE_KEY` — use
+`--no-bundle` locally instead.
+
+### Android (debug APK)
+
+Needs the Android SDK (`ANDROID_HOME`), the NDK (`NDK_HOME`, e.g.
+`.../ndk/30.0.16248370`), JDK 17 and the Rust target
+`aarch64-linux-android` (`rustup target add aarch64-linux-android`). From `app/`:
+
+```sh
+npm run tauri android build -- --apk --debug --target aarch64
+```
+
+The APK lands under `app/src-tauri/gen/android/app/build/outputs/apk/`.
+The updater and process plugins are desktop-only; their permissions live in
+`app/src-tauri/capabilities/desktop.json`. iOS needs macOS and Xcode and has no
+project yet.
 
 ## Contributing
 
