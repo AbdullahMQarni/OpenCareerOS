@@ -1,0 +1,12 @@
+{
+  "identifier": "desktop",
+  "description": "In-app updates; the updater and process plugins exist on desktop only",
+  "platforms": ["windows", "macOS", "linux"],
+  "windows": [
+    "main"
+  ],
+  "permissions": [
+    "updater:default",
+    "process:allow-restart"
+  ]
+}
