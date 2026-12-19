@@ -66,6 +66,17 @@ describe("turnStepsToDisplayItems", () => {
     expect(turnStepsToDisplayItems(steps)).toHaveLength(2);
     expect(turnStepsToDisplayItems(steps)[1]?.kind).toBe("tool");
   });
+
+  test("maps block steps", () => {
+    const steps: AgentStep[] = [
+      {
+        kind: "block",
+        block: { type: "stats", items: [{ label: "A", value: 1 }] },
+        source_tool: "application_stats",
+      },
+    ];
+    expect(turnStepsToDisplayItems(steps)[0]?.kind).toBe("block");
+  });
 });
 
 describe("reduceTurnToSegment", () => {

@@ -15,6 +15,7 @@ import {
 } from "../api";
 import { ErrorAlert } from "../components/ErrorAlert";
 import { Hero } from "../components/Hero";
+import type { InboxEditTarget, KbTabForFocus } from "../inbox";
 import { extractErrorMessage } from "../kb";
 import { resolveLanguage } from "../language";
 import { CertificatesTab } from "./kb/CertificatesTab";
@@ -27,6 +28,9 @@ import { SkillsTab } from "./kb/SkillsTab";
 export interface PageProps {
   greetingLine: string;
   topSlot?: ReactNode;
+  initialTab?: KbTabForFocus;
+  focusFact?: InboxEditTarget | null;
+  onFocusConsumed?: () => void;
 }
 
 type KbTab =
@@ -37,7 +41,13 @@ type KbTab =
   | "certificates"
   | "languages";
 
-export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
+export function KnowledgePage({
+  greetingLine,
+  topSlot,
+  initialTab,
+  focusFact,
+  onFocusConsumed,
+}: PageProps) {
   const { t, i18n } = useTranslation();
   const language = resolveLanguage(i18n.language);
 
@@ -95,6 +105,10 @@ export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (initialTab) setActiveTab(initialTab);
+  }, [initialTab]);
 
   return (
     <Stack gap="xl">
@@ -154,7 +168,14 @@ export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
             </Tabs.Panel>
 
             <Tabs.Panel value="skills">
-              <SkillsTab skills={skills} onReload={load} />
+              <SkillsTab
+                skills={skills}
+                onReload={load}
+                focusFactId={
+                  focusFact?.kind === "skill" ? focusFact.id : undefined
+                }
+                onFocusConsumed={onFocusConsumed}
+              />
             </Tabs.Panel>
 
             <Tabs.Panel value="education">
@@ -162,6 +183,10 @@ export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
                 language={language}
                 items={education}
                 onReload={load}
+                focusFactId={
+                  focusFact?.kind === "education" ? focusFact.id : undefined
+                }
+                onFocusConsumed={onFocusConsumed}
               />
             </Tabs.Panel>
 
@@ -171,6 +196,10 @@ export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
                 items={projects}
                 positions={positions}
                 onReload={load}
+                focusFactId={
+                  focusFact?.kind === "project" ? focusFact.id : undefined
+                }
+                onFocusConsumed={onFocusConsumed}
               />
             </Tabs.Panel>
 
@@ -179,11 +208,22 @@ export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
                 language={language}
                 items={certificates}
                 onReload={load}
+                focusFactId={
+                  focusFact?.kind === "certificate" ? focusFact.id : undefined
+                }
+                onFocusConsumed={onFocusConsumed}
               />
             </Tabs.Panel>
 
             <Tabs.Panel value="languages">
-              <LanguagesTab items={languages} onReload={load} />
+              <LanguagesTab
+                items={languages}
+                onReload={load}
+                focusFactId={
+                  focusFact?.kind === "language" ? focusFact.id : undefined
+                }
+                onFocusConsumed={onFocusConsumed}
+              />
             </Tabs.Panel>
           </Tabs>
         )}

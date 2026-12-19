@@ -1,6 +1,6 @@
 import { Button, Group, Select, Stack, TextInput, Title } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   kbCreate,
@@ -14,7 +14,9 @@ import { EmptyState } from "../../components/EmptyState";
 import { FormModal } from "../../components/FormModal";
 import { PlusIcon } from "../../components/icons";
 import { RecordCard } from "../../components/RecordCard";
+import { draftRecordTag } from "../../inbox";
 import { extractErrorMessage, isTooLong, KB_SHORT_MAX_LENGTH } from "../../kb";
+import { useKbFocusEdit } from "../../useKbFocusEdit";
 
 const PROFICIENCY_LEVELS = [
   "native",
@@ -27,9 +29,16 @@ const PROFICIENCY_LEVELS = [
 export interface LanguagesTabProps {
   items: SpokenLanguage[];
   onReload: () => Promise<void>;
+  focusFactId?: string;
+  onFocusConsumed?: () => void;
 }
 
-export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
+export function LanguagesTab({
+  items,
+  onReload,
+  focusFactId,
+  onFocusConsumed,
+}: LanguagesTabProps) {
   const { t } = useTranslation();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -71,15 +80,20 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
     setModalOpen(true);
   };
 
-  const openEdit = (item: SpokenLanguage) => {
-    setEditing(item);
-    form.setValues({
-      name: item.name,
-      proficiency: item.proficiency ?? "",
-    });
-    setSaveError(null);
-    setModalOpen(true);
-  };
+  const openEdit = useCallback(
+    (item: SpokenLanguage) => {
+      setEditing(item);
+      form.setValues({
+        name: item.name,
+        proficiency: item.proficiency ?? "",
+      });
+      setSaveError(null);
+      setModalOpen(true);
+    },
+    [form],
+  );
+
+  useKbFocusEdit(items, focusFactId, openEdit, onFocusConsumed);
 
   const handleSave = form.onSubmit(async (values) => {
     setSaving(true);
@@ -148,17 +162,20 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
                   defaultValue: item.proficiency,
                 })
               : undefined;
+            const draftTag = draftRecordTag(item, t("kb.common.draftBadge"));
+            const tags = [
+              ...(levelLabel
+                ? [{ label: levelLabel, variant: "positive" as const }]
+                : []),
+              ...(draftTag ? [draftTag] : []),
+            ];
 
             return (
               <RecordCard
                 key={item.id}
                 year="—"
                 title={item.name}
-                tags={
-                  levelLabel
-                    ? [{ label: levelLabel, variant: "positive" }]
-                    : undefined
-                }
+                tags={tags.length > 0 ? tags : undefined}
                 actions={
                   <CardActions
                     editLabel={t("kb.common.edit")}

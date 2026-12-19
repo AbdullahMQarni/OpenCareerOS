@@ -13,6 +13,26 @@ import {
   SettingsIcon,
 } from "./icons";
 
+function InboxIcon(props: SVGProps<SVGSVGElement>) {
+  return (
+    <svg
+      aria-hidden="true"
+      width={18}
+      height={18}
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth={1.85}
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      {...props}
+    >
+      <path d="M4 4h16v16H4z" />
+      <path d="m4 7 8 6 8-6" />
+    </svg>
+  );
+}
+
 function AssistantIcon(props: SVGProps<SVGSVGElement>) {
   return (
     <svg
@@ -36,6 +56,7 @@ export type PageId =
   | "home"
   | "experience"
   | "knowledge"
+  | "inbox"
   | "cvs"
   | "applications"
   | "assistant"
@@ -51,6 +72,7 @@ const navItems: NavItem[] = [
   { id: "home", labelKey: "nav.home", Icon: HomeIcon },
   { id: "experience", labelKey: "nav.experience", Icon: BriefcaseIcon },
   { id: "knowledge", labelKey: "nav.knowledge", Icon: LayersIcon },
+  { id: "inbox", labelKey: "nav.inbox", Icon: InboxIcon },
   { id: "cvs", labelKey: "nav.cvs", Icon: FileTextIcon },
   { id: "applications", labelKey: "nav.applications", Icon: SendIcon },
   { id: "assistant", labelKey: "nav.assistant", Icon: AssistantIcon },
@@ -95,6 +117,7 @@ export interface AppLayoutProps {
   onNavigate: (page: PageId) => void;
   language: Language;
   onLanguageChange: (lang: Language) => void;
+  inboxBadgeCount?: number;
   children: ReactNode;
 }
 
@@ -103,6 +126,7 @@ export function AppLayout({
   onNavigate,
   language,
   onLanguageChange,
+  inboxBadgeCount = 0,
   children,
 }: AppLayoutProps) {
   const { t } = useTranslation();
@@ -134,6 +158,16 @@ export function AppLayout({
   ) => {
     const label = t(labelKey);
     const isActiveTab = variant === "tab" && activePage === id;
+    const badge =
+      id === "inbox" && inboxBadgeCount > 0 ? (
+        <span className="ocos-nav-badge" aria-hidden>
+          {inboxBadgeCount > 99 ? "99+" : inboxBadgeCount}
+        </span>
+      ) : null;
+    const inboxAriaLabel =
+      id === "inbox" && inboxBadgeCount > 0
+        ? `${label} (${inboxBadgeCount})`
+        : label;
 
     const button =
       variant === "sidebar" ? (
@@ -141,13 +175,14 @@ export function AppLayout({
           key={id}
           type="button"
           className="ocos-nav-btn"
-          aria-label={label}
+          aria-label={id === "inbox" ? inboxAriaLabel : label}
           title={isRail ? label : undefined}
           aria-current={activePage === id ? "page" : undefined}
           onClick={() => onNavigate(id)}
         >
           <Icon />
           <span className="ocos-nav-btn-label">{label}</span>
+          {badge}
         </button>
       ) : (
         <button
@@ -161,7 +196,9 @@ export function AppLayout({
           }}
           type="button"
           className="ocos-tab-btn"
-          aria-label={isActiveTab ? undefined : label}
+          aria-label={
+            isActiveTab ? undefined : id === "inbox" ? inboxAriaLabel : label
+          }
           aria-current={isActiveTab ? "page" : undefined}
           onClick={() => onNavigate(id)}
         >
@@ -175,6 +212,7 @@ export function AppLayout({
           >
             {label}
           </span>
+          {badge}
         </button>
       );
 

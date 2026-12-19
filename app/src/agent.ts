@@ -10,15 +10,16 @@ import { ACTION_PAGES, type ActionPage } from "./richOutput/schema";
 
 export type DisplayStepItem =
   | { kind: "text"; text: string }
+  | { kind: "block"; step: Extract<AgentStep, { kind: "block" }> }
   | { kind: "tool"; step: Extract<AgentStep, { kind: "tool" }> };
 
 /** Ordered render units from an agent turn's `steps`. */
 export function turnStepsToDisplayItems(steps: AgentStep[]): DisplayStepItem[] {
-  return steps.map((step) =>
-    step.kind === "text"
-      ? { kind: "text", text: step.text }
-      : { kind: "tool", step },
-  );
+  return steps.map((step) => {
+    if (step.kind === "text") return { kind: "text", text: step.text };
+    if (step.kind === "block") return { kind: "block", step };
+    return { kind: "tool", step };
+  });
 }
 
 export interface TurnSegmentView {
@@ -53,6 +54,12 @@ export function isAllowedUiActionPage(page: string): page is ActionPage {
 export function resolveUiActionPage(ui: UiAction): ActionPage | null {
   if (ui.type !== "open_page") return null;
   return isAllowedUiActionPage(ui.page) ? ui.page : null;
+}
+
+export function isPreviewCvAction(
+  ui: UiAction | null | undefined,
+): ui is Extract<UiAction, { type: "preview_cv" }> {
+  return ui?.type === "preview_cv" && typeof ui.cv_id === "string";
 }
 
 export interface UsageLineLabels {

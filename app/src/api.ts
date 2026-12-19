@@ -10,11 +10,21 @@ export interface AppInfo {
 }
 
 /** Columns every stored row has. */
+export type FactStatus = "draft" | "verified";
+
 export interface Row {
   id: string;
   created_at: string;
   updated_at: string;
   deleted_at: string | null;
+}
+
+/** Draft/verified columns on knowledge-base fact tables (W1). */
+export interface KbFactMeta {
+  status?: FactStatus;
+  source?: string;
+  source_detail?: string | null;
+  revision?: number;
 }
 
 export interface NewPosition {
@@ -26,16 +36,6 @@ export interface NewPosition {
   description?: string | null;
   lang?: string | null;
 }
-export interface Position extends Row {
-  title: string;
-  organization: string;
-  location: string;
-  start_date: string;
-  end_date: string | null;
-  description: string;
-  lang: string | null;
-}
-
 export interface NewSkill {
   name: string;
   category?: string | null;
@@ -105,14 +105,17 @@ export interface NewProfile {
 /** Stored rows: input fields (optional ones come back as string or null) + Row. */
 type Stored<T> = Row & { [K in keyof T]-?: Exclude<T[K], undefined> };
 
-export type Skill = Stored<NewSkill>;
-export type Achievement = Stored<NewAchievement>;
-export type Education = Stored<NewEducation>;
-export type Language = Stored<NewLanguage>;
-export type Project = Stored<NewProject>;
-export type Certificate = Stored<NewCertificate>;
+type StoredKbFact<T> = Stored<T> & KbFactMeta;
+
+export type Skill = StoredKbFact<NewSkill>;
+export type Achievement = StoredKbFact<NewAchievement>;
+export type Education = StoredKbFact<NewEducation>;
+export type Language = StoredKbFact<NewLanguage>;
+export type Project = StoredKbFact<NewProject>;
+export type Certificate = StoredKbFact<NewCertificate>;
 export type Contact = Stored<NewContact>;
 export type Profile = Stored<NewProfile>;
+export type Position = StoredKbFact<NewPosition>;
 export interface Application extends Stored<NewApplication> {
   cv_snapshot_json: string | null;
 }
@@ -314,6 +317,66 @@ export const backupArchiveImport = () =>
 
 export const appInfo = () => invoke<AppInfo>("app_info");
 
+// ---- Inbox (draft facts; W1) ----
+export type InboxKind =
+  | "position"
+  | "achievement"
+  | "skill"
+  | "project"
+  | "education"
+  | "certificate"
+  | "language";
+
+export interface InboxItem {
+  kind: InboxKind;
+  id: string;
+  title: string;
+  detail: string | null;
+  source: string;
+  source_detail: string | null;
+  created_at: string;
+}
+
+export const inboxList = () => invoke<InboxItem[]>("inbox_list");
+export const inboxApprove = (kind: InboxKind, id: string) =>
+  invoke<void>("inbox_approve", { kind, id });
+export const inboxReject = (kind: InboxKind, id: string) =>
+  invoke<void>("inbox_reject", { kind, id });
+
+// ---- CV claims (W2) ----
+export type CvClaimStatus = "pending" | "accepted" | "rejected";
+
+export interface CvClaimEvidence {
+  kind: string;
+  id: string;
+  title: string;
+}
+
+export interface CvClaimChecks {
+  ok: boolean;
+  unsupported: string[];
+  evidence_ok: boolean;
+}
+
+export interface CvClaim {
+  id: string;
+  item_kind: string;
+  item_id: string;
+  item_title: string;
+  text: string;
+  evidence: CvClaimEvidence[];
+  status: CvClaimStatus;
+  checks: CvClaimChecks;
+}
+
+export const cvClaimsList = (cvId: string) =>
+  invoke<CvClaim[]>("cv_claims_list", { cvId });
+export const cvClaimDecide = (
+  claimId: string,
+  accept: boolean,
+  editedText?: string | null,
+) => invoke<CvClaim>("cv_claim_decide", { claimId, accept, editedText });
+
 // ---- AI assistant (provider settings; slice 1) ----
 export type AiProviderId =
   "openai" | "anthropic" | "gemini" | "local" | "custom";
@@ -397,19 +460,23 @@ export interface AgentUsage {
   output_tokens: number | null;
 }
 
-export type UiAction = {
-  type: "open_page";
-  page:
-    | "cvs"
-    | "applications"
-    | "knowledge"
-    | "experience"
-    | "settings"
-    | "assistant";
-};
+export type UiAction =
+  | {
+      type: "open_page";
+      page:
+        | "cvs"
+        | "applications"
+        | "knowledge"
+        | "experience"
+        | "settings"
+        | "assistant"
+        | "inbox";
+    }
+  | { type: "preview_cv"; cv_id: string };
 
 export type AgentStep =
   | { kind: "text"; text: string }
+  | { kind: "block"; block: Record<string, unknown>; source_tool: string }
   | {
       kind: "tool";
       call_id: string;
@@ -472,7 +539,8 @@ export const agentSend = (
   sessionId: string | null,
   message: string,
   context: ContextMode,
-) => invoke<AgentTurn>("agent_send", { sessionId, message, context });
+  playbook?: string | null,
+) => invoke<AgentTurn>("agent_send", { sessionId, message, context, playbook });
 
 export const agentDecide = (sessionId: string, decisions: AgentDecision[]) =>
   invoke<AgentTurn>("agent_decide", { sessionId, decisions });

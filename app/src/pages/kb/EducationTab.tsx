@@ -8,7 +8,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Education, kbCreate, kbDelete, kbUpdate } from "../../api";
 import { CardActions } from "../../components/CardActions";
@@ -18,6 +18,7 @@ import { FormModal } from "../../components/FormModal";
 import { PlusIcon } from "../../components/icons";
 import { RecordCard } from "../../components/RecordCard";
 import { formatYearMonth, yearOf } from "../../format";
+import { draftRecordTag } from "../../inbox";
 import {
   extractErrorMessage,
   isDateRangeValid,
@@ -28,14 +29,23 @@ import {
   toMonthValue,
 } from "../../kb";
 import type { Language } from "../../language";
+import { useKbFocusEdit } from "../../useKbFocusEdit";
 
 export interface EducationTabProps {
   language: Language;
   items: Education[];
   onReload: () => Promise<void>;
+  focusFactId?: string;
+  onFocusConsumed?: () => void;
 }
 
-export function EducationTab({ language, items, onReload }: EducationTabProps) {
+export function EducationTab({
+  language,
+  items,
+  onReload,
+  focusFactId,
+  onFocusConsumed,
+}: EducationTabProps) {
   const { t } = useTranslation();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -92,19 +102,24 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
     setModalOpen(true);
   };
 
-  const openEdit = (item: Education) => {
-    setEditing(item);
-    form.setValues({
-      institution: item.institution,
-      degree: item.degree ?? "",
-      field: item.field ?? "",
-      start_date: toMonthValue(item.start_date),
-      end_date: toMonthValue(item.end_date),
-      description: item.description ?? "",
-    });
-    setSaveError(null);
-    setModalOpen(true);
-  };
+  const openEdit = useCallback(
+    (item: Education) => {
+      setEditing(item);
+      form.setValues({
+        institution: item.institution,
+        degree: item.degree ?? "",
+        field: item.field ?? "",
+        start_date: toMonthValue(item.start_date),
+        end_date: toMonthValue(item.end_date),
+        description: item.description ?? "",
+      });
+      setSaveError(null);
+      setModalOpen(true);
+    },
+    [form],
+  );
+
+  useKbFocusEdit(items, focusFactId, openEdit, onFocusConsumed);
 
   const handleSave = form.onSubmit(async (values) => {
     setSaving(true);
@@ -186,6 +201,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
             const meta = [item.degree, item.field, dateRange]
               .filter(Boolean)
               .join(" · ");
+            const draftTag = draftRecordTag(item, t("kb.common.draftBadge"));
 
             return (
               <RecordCard
@@ -194,6 +210,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
                 title={item.institution}
                 meta={meta || undefined}
                 description={item.description || undefined}
+                tags={draftTag ? [draftTag] : undefined}
                 actions={
                   <CardActions
                     editLabel={t("kb.common.edit")}

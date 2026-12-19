@@ -17,6 +17,7 @@ export const ACTION_PAGES = [
   "experience",
   "settings",
   "assistant",
+  "inbox",
 ] as const;
 
 export type ActionPage = (typeof ACTION_PAGES)[number];

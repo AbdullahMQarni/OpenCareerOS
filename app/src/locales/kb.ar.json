@@ -21,6 +21,7 @@
       "invalidEmail": "أدخل بريدًا إلكترونيًا صالحًا",
       "invalidUrl": "أدخل رابطًا يبدأ بـ http أو https، أو اترك الحقل فارغًا",
       "closeModal": "إغلاق النافذة",
+      "draftBadge": "مسودة",
       "startDate": "تاريخ البداية",
       "endDate": "تاريخ النهاية",
       "description": "الوصف",

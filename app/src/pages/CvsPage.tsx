@@ -54,6 +54,7 @@ import { RecordCard } from "../components/RecordCard";
 import { Tag } from "../components/Tag";
 import { formatNumber } from "../format";
 import { resolveLanguage } from "../language";
+import { ClaimsPanel } from "./ClaimsPanel";
 import {
   clampLayout,
   computeSortReorder,
@@ -79,6 +80,9 @@ function newCvVersionPayload(cv: CvVersion, layout: CvLayout): NewCvVersion {
 export interface PageProps {
   greetingLine: string;
   topSlot?: ReactNode;
+  initialCvId?: string | null;
+  onInitialCvConsumed?: () => void;
+  onOpenFact?: (kind: string, id: string) => void;
 }
 
 const modalSurface = {
@@ -113,7 +117,13 @@ const SECTION_LABEL_KEY: Record<CvFactType, string> = {
 
 type KbRow = { id: string } & Record<string, unknown>;
 
-export function CvsPage({ greetingLine, topSlot }: PageProps) {
+export function CvsPage({
+  greetingLine,
+  topSlot,
+  initialCvId,
+  onInitialCvConsumed,
+  onOpenFact,
+}: PageProps) {
   const { t, i18n } = useTranslation();
   const language = resolveLanguage(i18n.language);
 
@@ -271,6 +281,14 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
     setPreviewError(null);
     previewRequestRef.current += 1;
   };
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: openCv is stable for deep-link id only
+  useEffect(() => {
+    if (initialCvId) {
+      openCv(initialCvId);
+      onInitialCvConsumed?.();
+    }
+  }, [initialCvId, onInitialCvConsumed]);
 
   const backToList = () => {
     if (layoutSaveTimerRef.current) {
@@ -1028,6 +1046,13 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
             <div className="ocos-split">
               <div className="ocos-split__main">
                 <Stack gap="lg">
+                  {onOpenFact && selectedId ? (
+                    <ClaimsPanel
+                      cvId={selectedId}
+                      onPreviewRefresh={() => void fetchPreview(selectedId)}
+                      onOpenFact={onOpenFact}
+                    />
+                  ) : null}
                   {renderLayoutPanel()}
                   <Title order={2} style={{ fontSize: "20px" }}>
                     {t("cvPage.sections")}

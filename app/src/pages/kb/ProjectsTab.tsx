@@ -9,7 +9,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
   kbCreate,
@@ -25,6 +25,7 @@ import { FormModal } from "../../components/FormModal";
 import { PlusIcon } from "../../components/icons";
 import { RecordCard } from "../../components/RecordCard";
 import { formatYearMonth, yearOf } from "../../format";
+import { draftRecordTag } from "../../inbox";
 import {
   extractErrorMessage,
   isDateRangeValid,
@@ -36,12 +37,15 @@ import {
   toMonthValue,
 } from "../../kb";
 import type { Language } from "../../language";
+import { useKbFocusEdit } from "../../useKbFocusEdit";
 
 export interface ProjectsTabProps {
   language: Language;
   items: Project[];
   positions: Position[];
   onReload: () => Promise<void>;
+  focusFactId?: string;
+  onFocusConsumed?: () => void;
 }
 
 export function ProjectsTab({
@@ -49,6 +53,8 @@ export function ProjectsTab({
   items,
   positions,
   onReload,
+  focusFactId,
+  onFocusConsumed,
 }: ProjectsTabProps) {
   const { t } = useTranslation();
 
@@ -120,19 +126,24 @@ export function ProjectsTab({
     setModalOpen(true);
   };
 
-  const openEdit = (item: Project) => {
-    setEditing(item);
-    form.setValues({
-      name: item.name,
-      url: item.url ?? "",
-      position_id: item.position_id ?? "",
-      start_date: toMonthValue(item.start_date),
-      end_date: toMonthValue(item.end_date),
-      description: item.description ?? "",
-    });
-    setSaveError(null);
-    setModalOpen(true);
-  };
+  const openEdit = useCallback(
+    (item: Project) => {
+      setEditing(item);
+      form.setValues({
+        name: item.name,
+        url: item.url ?? "",
+        position_id: item.position_id ?? "",
+        start_date: toMonthValue(item.start_date),
+        end_date: toMonthValue(item.end_date),
+        description: item.description ?? "",
+      });
+      setSaveError(null);
+      setModalOpen(true);
+    },
+    [form],
+  );
+
+  useKbFocusEdit(items, focusFactId, openEdit, onFocusConsumed);
 
   const handleSave = form.onSubmit(async (values) => {
     setSaving(true);
@@ -216,6 +227,7 @@ export function ProjectsTab({
             const meta = [posTitle, dateRange, item.url]
               .filter(Boolean)
               .join(" · ");
+            const draftTag = draftRecordTag(item, t("kb.common.draftBadge"));
 
             return (
               <RecordCard
@@ -224,6 +236,7 @@ export function ProjectsTab({
                 title={item.name}
                 meta={meta || undefined}
                 description={item.description || undefined}
+                tags={draftTag ? [draftTag] : undefined}
                 actions={
                   <CardActions
                     editLabel={t("kb.common.edit")}

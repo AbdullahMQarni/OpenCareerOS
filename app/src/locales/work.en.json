@@ -71,7 +71,49 @@
     "loading": "Loading CVs…",
     "loadError": "Could not load CVs.",
     "saveError": "Could not save changes.",
-    "retry": "Retry"
+    "retry": "Retry",
+    "claims": {
+      "title": "Claims to review",
+      "loading": "Loading claims…",
+      "pending": "Pending",
+      "evidence": "Evidence",
+      "openFact": "Open fact: {{title}}",
+      "supported": "Supported by your recorded facts",
+      "unsupportedIntro": "These words are not backed by the cited facts:",
+      "evidenceMissing": "Some cited facts could not be found.",
+      "accept": "Accept",
+      "editAccept": "Edit & accept",
+      "reject": "Reject",
+      "editTitle": "Edit claim text",
+      "editLabel": "Claim text",
+      "saveAccept": "Save & accept",
+      "acceptedAnnouncement": "Claim accepted. Preview updated.",
+      "rejectedAnnouncement": "Claim rejected.",
+      "statusPending": "Pending",
+      "statusAccepted": "Accepted",
+      "statusRejected": "Rejected"
+    }
+  },
+  "inboxPage": {
+    "headline": "Inbox",
+    "intro": "Draft facts proposed by the assistant wait here until you approve or reject them.",
+    "loading": "Loading inbox…",
+    "emptyTitle": "Inbox is clear",
+    "emptyBody": "When the assistant proposes new facts, they will appear here for your review.",
+    "approve": "Approve",
+    "edit": "Edit",
+    "reject": "Reject",
+    "approved": "Draft approved and added to your knowledge base.",
+    "rejected": "Draft removed.",
+    "kinds": {
+      "position": "Positions",
+      "achievement": "Achievements",
+      "skill": "Skills",
+      "project": "Projects",
+      "education": "Education",
+      "certificate": "Certificates",
+      "language": "Languages"
+    }
   },
   "applicationsPage": {
     "headline": "Job applications",
@@ -262,7 +304,25 @@
       "usageTokensUnknown": "tokens unknown",
       "actionsShow": "What the agent did",
       "actionsHide": "Hide agent activity",
-      "actionsEmpty": "No actions recorded yet."
+      "actionsEmpty": "No actions recorded yet.",
+      "openCvPreview": "Open CV",
+      "blockInvalid": "Could not show this result block."
+    },
+    "playbooks": {
+      "sectionTitle": "Playbooks",
+      "apply": "Apply to a job",
+      "followThrough": "Follow-through",
+      "prepare": "Prepare for interview",
+      "capture": "Interview me about my work",
+      "applyModalTitle": "Job posting",
+      "applyModalLabel": "Paste the job ad text",
+      "applyModalHint": "The assistant will use your career facts to tailor an application.",
+      "applyModalSend": "Start applying",
+      "starters": {
+        "followThrough": "Help me follow up on my recent applications.",
+        "prepare": "Help me prepare for an upcoming interview using my recorded experience.",
+        "capture": "Ask me interview-style questions about my work so we can capture any missing facts."
+      }
     },
     "truthReminder": "The assistant is told to use only your recorded facts, but check every claim before using it.",
     "rich": {

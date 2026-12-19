@@ -16,6 +16,7 @@ import {
   type AppInfo,
   appInfo,
   getProfile,
+  inboxList,
   kbCreate,
   kbList,
   type Position,
@@ -37,6 +38,14 @@ import {
 } from "./format";
 import { languageStorageKey } from "./i18n";
 import {
+  type InboxEditTarget,
+  inboxCount,
+  inboxEditPage,
+  inboxKindToKnowledgeTab,
+  type KbTabForFocus,
+  normalizeFactKind,
+} from "./inbox";
+import {
   computeProfileCompleteness,
   extractErrorMessage,
   formatGreetingWithName,
@@ -49,6 +58,7 @@ import { ApplicationsPage } from "./pages/ApplicationsPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { CvsPage } from "./pages/CvsPage";
 import { ExperiencePage } from "./pages/ExperiencePage";
+import { InboxPage } from "./pages/InboxPage";
 import { KnowledgePage } from "./pages/KnowledgePage";
 import { SettingsPage } from "./pages/SettingsPage";
 
@@ -70,6 +80,11 @@ export default function App() {
   const [saving, setSaving] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [saveError, setSaveError] = useState<string | null>(null);
+  const [inboxBadgeCount, setInboxBadgeCount] = useState(0);
+  const [pendingCvId, setPendingCvId] = useState<string | null>(null);
+  const [kbFocus, setKbFocus] = useState<InboxEditTarget | null>(null);
+  const [knowledgeTabFocus, setKnowledgeTabFocus] =
+    useState<KbTabForFocus | null>(null);
 
   const form = useForm({
     initialValues: {
@@ -140,11 +155,50 @@ export default function App() {
     }
   }, [t]);
 
+  const refreshInboxCount = useCallback(async () => {
+    try {
+      const items = await inboxList();
+      setInboxBadgeCount(inboxCount(items));
+    } catch {
+      setInboxBadgeCount(0);
+    }
+  }, []);
+
+  useEffect(() => {
+    void refreshInboxCount();
+  }, [refreshInboxCount]);
+
   useEffect(() => {
     if (activePage === "home") {
       void loadSummary();
     }
-  }, [activePage, loadSummary]);
+    if (activePage === "inbox") {
+      void refreshInboxCount();
+    }
+  }, [activePage, loadSummary, refreshInboxCount]);
+
+  const routeToFact = useCallback((kind: string, id: string) => {
+    const inboxKind = normalizeFactKind(kind);
+    if (!inboxKind) {
+      setActivePage("knowledge");
+      return;
+    }
+    setKbFocus({ kind: inboxKind, id });
+    const tab = inboxKindToKnowledgeTab(inboxKind);
+    setKnowledgeTabFocus(tab);
+    setActivePage(inboxEditPage(inboxKind));
+  }, []);
+
+  const handleInboxEdit = useCallback((target: InboxEditTarget) => {
+    setKbFocus(target);
+    setKnowledgeTabFocus(inboxKindToKnowledgeTab(target.kind));
+    setActivePage(inboxEditPage(target.kind));
+  }, []);
+
+  const clearKbFocus = useCallback(() => {
+    setKbFocus(null);
+    setKnowledgeTabFocus(null);
+  }, []);
 
   const save = form.onSubmit(async (values) => {
     setSaving(true);
@@ -314,14 +368,42 @@ export default function App() {
 
       case "experience":
         return (
-          <ExperiencePage greetingLine={greetingLine} topSlot={mobileTopBar} />
+          <ExperiencePage
+            greetingLine={greetingLine}
+            topSlot={mobileTopBar}
+            focusFact={kbFocus}
+            onFocusConsumed={clearKbFocus}
+          />
         );
       case "knowledge":
         return (
-          <KnowledgePage greetingLine={greetingLine} topSlot={mobileTopBar} />
+          <KnowledgePage
+            greetingLine={greetingLine}
+            topSlot={mobileTopBar}
+            initialTab={knowledgeTabFocus ?? undefined}
+            focusFact={kbFocus}
+            onFocusConsumed={clearKbFocus}
+          />
+        );
+      case "inbox":
+        return (
+          <InboxPage
+            greetingLine={greetingLine}
+            topSlot={mobileTopBar}
+            onEditItem={handleInboxEdit}
+            onInboxChanged={() => void refreshInboxCount()}
+          />
         );
       case "cvs":
-        return <CvsPage greetingLine={greetingLine} topSlot={mobileTopBar} />;
+        return (
+          <CvsPage
+            greetingLine={greetingLine}
+            topSlot={mobileTopBar}
+            initialCvId={pendingCvId}
+            onInitialCvConsumed={() => setPendingCvId(null)}
+            onOpenFact={routeToFact}
+          />
+        );
       case "applications":
         return (
           <ApplicationsPage
@@ -336,6 +418,11 @@ export default function App() {
             topSlot={mobileTopBar}
             onOpenSettings={() => setActivePage("settings")}
             onNavigate={setActivePage}
+            onPreviewCv={(cvId) => {
+              setPendingCvId(cvId);
+              setActivePage("cvs");
+            }}
+            onInboxMaybeChanged={() => void refreshInboxCount()}
           />
         );
       case "settings":
@@ -351,6 +438,7 @@ export default function App() {
       onNavigate={setActivePage}
       language={language}
       onLanguageChange={handleLanguageChange}
+      inboxBadgeCount={inboxBadgeCount}
     >
       <Stack gap="xl">
         {renderPage()}

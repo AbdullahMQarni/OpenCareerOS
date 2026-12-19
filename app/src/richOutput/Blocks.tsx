@@ -21,6 +21,8 @@ import { hasDataRef } from "./schema";
 export interface BlocksProps {
   block: RichBlock;
   onNavigate: (page: ActionPage) => void;
+  /** Tool-produced blocks: numbers are from app data, not the model. */
+  trustAppData?: boolean;
 }
 
 function ModelNumbersNote({ show }: { show: boolean }) {
@@ -52,12 +54,18 @@ async function copyText(text: string) {
   }
 }
 
-export function BlockView({ block, onNavigate }: BlocksProps) {
+export function BlockView({
+  block,
+  onNavigate,
+  trustAppData = false,
+}: BlocksProps) {
   const { t } = useTranslation();
+  const showModelNumbersBadge = (block: RichBlock) =>
+    !trustAppData && !hasDataRef(block);
 
   switch (block.type) {
     case "table": {
-      const showBadge = !hasDataRef(block);
+      const showBadge = showModelNumbersBadge(block);
       return (
         <Stack gap="xs">
           {block.title && (
@@ -128,11 +136,16 @@ export function BlockView({ block, onNavigate }: BlocksProps) {
       );
     }
     case "chart":
-      return <ChartBlock block={block} showModelBadge={!hasDataRef(block)} />;
+      return (
+        <ChartBlock
+          block={block}
+          showModelBadge={showModelNumbersBadge(block)}
+        />
+      );
     case "stats":
       return (
         <Stack gap="xs">
-          <ModelNumbersNote show={!hasDataRef(block)} />
+          <ModelNumbersNote show={showModelNumbersBadge(block)} />
           <SimpleGrid cols={{ base: 1, xs: 2, sm: 3 }} spacing="sm">
             {block.items.map((item) => (
               <Card

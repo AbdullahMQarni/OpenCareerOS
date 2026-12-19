@@ -21,6 +21,7 @@
       "invalidEmail": "Enter a valid email address",
       "invalidUrl": "Enter a valid http or https URL, or leave empty",
       "closeModal": "Close dialog",
+      "draftBadge": "Draft",
       "startDate": "Start date",
       "endDate": "End date",
       "description": "Description",

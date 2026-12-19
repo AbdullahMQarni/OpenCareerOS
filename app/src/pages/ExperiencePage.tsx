@@ -41,6 +41,7 @@ import { PlusIcon } from "../components/icons";
 import { RecordCard } from "../components/RecordCard";
 import { Tag } from "../components/Tag";
 import { formatYearMonth, yearOf } from "../format";
+import { draftBadgeVisible, draftRecordTag } from "../inbox";
 import {
   extractErrorMessage,
   isDateRangeValid,
@@ -51,13 +52,19 @@ import {
   toMonthValue,
 } from "../kb";
 import { resolveLanguage } from "../language";
+import { useKbFocusEdit } from "../useKbFocusEdit";
 import type { PageProps } from "./KnowledgePage";
 
 type DeleteTarget =
   | { kind: "position"; item: Position }
   | { kind: "achievement"; item: Achievement };
 
-export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
+export function ExperiencePage({
+  greetingLine,
+  topSlot,
+  focusFact,
+  onFocusConsumed,
+}: PageProps) {
   const { t, i18n } = useTranslation();
   const language = resolveLanguage(i18n.language);
 
@@ -290,6 +297,19 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
     setAchModalOpen(true);
   };
 
+  const focusPositionId =
+    focusFact?.kind === "position" ? focusFact.id : undefined;
+  const focusAchievementId =
+    focusFact?.kind === "achievement" ? focusFact.id : undefined;
+
+  useKbFocusEdit(positions, focusPositionId, openEditPosition, onFocusConsumed);
+  useKbFocusEdit(
+    achievements,
+    focusAchievementId,
+    openEditAchievement,
+    onFocusConsumed,
+  );
+
   const handleSaveAchievement = achievementForm.onSubmit(async (values) => {
     setAchSaving(true);
     setAchSaveError(null);
@@ -378,10 +398,15 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
       dateRange,
     ].filter(Boolean);
 
-    const tags =
-      position.start_date && !position.end_date
+    const tags = [
+      ...(position.start_date && !position.end_date
         ? [{ label: t("present"), variant: "positive" as const }]
-        : undefined;
+        : []),
+      ...(draftBadgeVisible(position)
+        ? [{ label: t("kb.common.draftBadge"), variant: "neutral" as const }]
+        : []),
+    ];
+    const positionTags = tags.length > 0 ? tags : undefined;
 
     const posAchievements = achievementsByPosition.get(position.id) ?? [];
     const linkedIds = linkedSkills[position.id] ?? [];
@@ -393,7 +418,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
         title={position.title}
         meta={metaParts.join(" · ") || undefined}
         description={position.description || undefined}
-        tags={tags}
+        tags={positionTags}
         actions={
           <CardActions
             editLabel={t("edit")}
@@ -460,9 +485,14 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
                     wrap="nowrap"
                   >
                     <Stack gap={2} style={{ minWidth: 0, flex: 1 }}>
-                      <Text size="sm" dir="auto" style={{ lineHeight: 1.5 }}>
-                        {ach.text}
-                      </Text>
+                      <Group gap={6} wrap="wrap">
+                        <Text size="sm" dir="auto" style={{ lineHeight: 1.5 }}>
+                          {ach.text}
+                        </Text>
+                        {draftRecordTag(ach, t("kb.common.draftBadge")) ? (
+                          <Tag>{t("kb.common.draftBadge")}</Tag>
+                        ) : null}
+                      </Group>
                       {ach.metric && (
                         <Text
                           size="xs"

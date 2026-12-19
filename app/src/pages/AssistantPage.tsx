@@ -66,6 +66,8 @@ export interface AssistantPageProps {
   topSlot?: ReactNode;
   onOpenSettings: () => void;
   onNavigate: (page: ActionPage) => void;
+  onPreviewCv: (cvId: string) => void;
+  onInboxMaybeChanged?: () => void;
 }
 
 const modalSurface = {
@@ -85,6 +87,29 @@ const SUGGESTED_PROMPT_KEYS = [
   "assistantPage.promptDataAnalystSkills",
 ] as const;
 
+const PLAYBOOK_CHIPS = [
+  {
+    playbook: "apply",
+    labelKey: "assistantPage.playbooks.apply",
+    needsJobAd: true as const,
+  },
+  {
+    playbook: "follow-through",
+    labelKey: "assistantPage.playbooks.followThrough",
+    starterKey: "assistantPage.playbooks.starters.followThrough",
+  },
+  {
+    playbook: "prepare",
+    labelKey: "assistantPage.playbooks.prepare",
+    starterKey: "assistantPage.playbooks.starters.prepare",
+  },
+  {
+    playbook: "capture",
+    labelKey: "assistantPage.playbooks.capture",
+    starterKey: "assistantPage.playbooks.starters.capture",
+  },
+] as const;
+
 type ChatEntry =
   | { kind: "user"; id: string; text: string }
   | { kind: "segment"; id: string; segment: TurnSegmentView };
@@ -101,6 +126,8 @@ export function AssistantPage({
   topSlot,
   onOpenSettings,
   onNavigate,
+  onPreviewCv,
+  onInboxMaybeChanged,
 }: AssistantPageProps) {
   const { t, i18n } = useTranslation();
   const language = resolveLanguage(i18n.language);
@@ -139,6 +166,8 @@ export function AssistantPage({
   const [previewData, setPreviewData] = useState<ContextPreview | null>(null);
 
   const [newChatConfirmOpen, setNewChatConfirmOpen] = useState(false);
+  const [applyModalOpen, setApplyModalOpen] = useState(false);
+  const [jobAdDraft, setJobAdDraft] = useState("");
 
   const logEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -243,16 +272,26 @@ export function AssistantPage({
   }, []);
 
   const runAgentSend = useCallback(
-    async (message: string, forSessionId: string | null) => {
+    async (
+      message: string,
+      forSessionId: string | null,
+      playbook?: string | null,
+    ) => {
       const ticket = ++inflightRef.current;
       setBusy(true);
       setTurnError(null);
       setRetryPayload({ message, sessionId: forSessionId });
       try {
-        const turn = await agentSend(forSessionId, message, contextMode);
+        const turn = await agentSend(
+          forSessionId,
+          message,
+          contextMode,
+          playbook ?? null,
+        );
         if (ticket !== inflightRef.current) return;
         ingestTurn(turn);
         await refreshActionLog();
+        onInboxMaybeChanged?.();
       } catch (err) {
         if (ticket !== inflightRef.current) return;
         const msg = invokeErrorMessage(err);
@@ -261,7 +300,21 @@ export function AssistantPage({
         if (ticket === inflightRef.current) setBusy(false);
       }
     },
-    [contextMode, ingestTurn, refreshActionLog],
+    [contextMode, ingestTurn, onInboxMaybeChanged, refreshActionLog],
+  );
+
+  const startPlaybookTurn = useCallback(
+    (playbook: string, message: string) => {
+      if (busy || !aiReady || confirmationActive) return;
+      setEntries((prev) => [
+        ...prev,
+        { kind: "user", id: crypto.randomUUID(), text: message.trim() },
+      ]);
+      setComposer("");
+      setTurnError(null);
+      void runAgentSend(message.trim(), sessionId, playbook);
+    },
+    [aiReady, busy, confirmationActive, runAgentSend, sessionId],
   );
 
   const handleSend = useCallback(() => {
@@ -315,13 +368,14 @@ export function AssistantPage({
       setConfirmation(null);
       ingestTurn(turn);
       await refreshActionLog();
+      onInboxMaybeChanged?.();
     } catch (err) {
       if (ticket !== inflightRef.current) return;
       setTurnError(invokeErrorMessage(err));
     } finally {
       if (ticket === inflightRef.current) setBusy(false);
     }
-  }, [busy, confirmation, ingestTurn, refreshActionLog]);
+  }, [busy, confirmation, ingestTurn, onInboxMaybeChanged, refreshActionLog]);
 
   const handleUndo = useCallback(
     async (actionId: string) => {
@@ -523,6 +577,38 @@ export function AssistantPage({
           </div>
         </Stack>
       )}
+      <Stack gap="xs" mt="xs">
+        <Text size="sm" fw={600}>
+          {t("assistantPage.playbooks.sectionTitle")}
+        </Text>
+        <div className="ocos-assistant-prompt-chips">
+          {PLAYBOOK_CHIPS.map((chip) => (
+            <Button
+              key={chip.playbook}
+              type="button"
+              className="ocos-assistant-prompt-chip"
+              variant="outline"
+              size="xs"
+              radius="xl"
+              disabled={composerDisabled}
+              onClick={() => {
+                if ("needsJobAd" in chip && chip.needsJobAd) {
+                  setJobAdDraft("");
+                  setApplyModalOpen(true);
+                  return;
+                }
+                const starterKey =
+                  "starterKey" in chip ? chip.starterKey : undefined;
+                if (starterKey) {
+                  startPlaybookTurn(chip.playbook, t(starterKey));
+                }
+              }}
+            >
+              {t(chip.labelKey)}
+            </Button>
+          ))}
+        </div>
+      </Stack>
       <Text size="xs" c="var(--ocos-text-muted)">
         {t("assistantPage.truthReminder")}
       </Text>
@@ -610,6 +696,7 @@ export function AssistantPage({
                           segment={entry.segment}
                           t={t}
                           onNavigate={onNavigate}
+                          onPreviewCv={onPreviewCv}
                           onUndoTool={(id) => void handleUndo(id)}
                           undoneActionIds={undoneActionIds}
                           undoFlash={undoFlash}
@@ -818,6 +905,52 @@ export function AssistantPage({
         onConfirm={() => void clearConversation()}
         onClose={() => setNewChatConfirmOpen(false)}
       />
+
+      <Modal
+        opened={applyModalOpen}
+        onClose={() => setApplyModalOpen(false)}
+        title={t("assistantPage.playbooks.applyModalTitle")}
+        size="lg"
+        radius="lg"
+        styles={modalSurface}
+      >
+        <Stack gap="md">
+          <Text size="sm" c="var(--ocos-text-muted)">
+            {t("assistantPage.playbooks.applyModalHint")}
+          </Text>
+          <Textarea
+            label={t("assistantPage.playbooks.applyModalLabel")}
+            value={jobAdDraft}
+            onChange={(e) => setJobAdDraft(e.currentTarget.value)}
+            autosize
+            minRows={8}
+            dir="auto"
+          />
+          <Group justify="flex-end">
+            <Button
+              type="button"
+              variant="outline"
+              onClick={() => setApplyModalOpen(false)}
+            >
+              {t("assistantPage.newChatCancel")}
+            </Button>
+            <Button
+              type="button"
+              disabled={!jobAdDraft.trim() || busy}
+              onClick={() => {
+                const ad = jobAdDraft.trim();
+                setApplyModalOpen(false);
+                startPlaybookTurn(
+                  "apply",
+                  `${t("assistantPage.playbooks.apply")}\n\n${ad}`,
+                );
+              }}
+            >
+              {t("assistantPage.playbooks.applyModalSend")}
+            </Button>
+          </Group>
+        </Stack>
+      </Modal>
     </Stack>
   );
 }

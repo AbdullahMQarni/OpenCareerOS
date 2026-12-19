@@ -22,13 +22,16 @@ import {
   confirmationReadyToSubmit,
   type DisplayStepItem,
   destructiveApproveNeedsConfirm,
+  isPreviewCvAction,
   resolveUiActionPage,
   summarizeUsageLine,
   type TurnSegmentView,
 } from "../agent";
 import type { AgentAction, AgentStep, PendingCall } from "../api";
+import { BlockView } from "../richOutput/Blocks";
 import { RichMessage } from "../richOutput/RichMessage";
 import type { ActionPage } from "../richOutput/schema";
+import { validateBlock } from "../richOutput/schema";
 
 const TOOL_STATUS_ICON: Record<"ok" | "denied" | "error", string> = {
   ok: "✓",
@@ -40,6 +43,7 @@ function ToolStepCard({
   step,
   t,
   onNavigate,
+  onPreviewCv,
   onUndo,
   undoDisabled,
   undoMessage,
@@ -47,6 +51,7 @@ function ToolStepCard({
   step: Extract<AgentStep, { kind: "tool" }>;
   t: TFunction;
   onNavigate: (page: ActionPage) => void;
+  onPreviewCv?: (cvId: string) => void;
   onUndo?: (actionId: string) => void;
   undoDisabled?: boolean;
   undoMessage?: string | null;
@@ -54,6 +59,7 @@ function ToolStepCard({
   const [detailsOpen, { toggle: toggleDetails }] = useDisclosure(false);
   const label = t(step.label, { defaultValue: step.label });
   const page = step.ui_action ? resolveUiActionPage(step.ui_action) : null;
+  const previewCv = isPreviewCvAction(step.ui_action ?? undefined);
 
   return (
     <Paper
@@ -93,6 +99,19 @@ function ToolStepCard({
                 }}
               >
                 {t("assistantPage.agent.undo")}
+              </Button>
+            ) : null}
+            {previewCv && onPreviewCv ? (
+              <Button
+                type="button"
+                variant="default"
+                size="compact-xs"
+                onClick={() => {
+                  const ui = step.ui_action;
+                  if (ui?.type === "preview_cv") onPreviewCv(ui.cv_id);
+                }}
+              >
+                {t("assistantPage.agent.openCvPreview")}
               </Button>
             ) : null}
             {page ? (
@@ -166,10 +185,31 @@ function UsageFooter({
   );
 }
 
+function BlockStepCard({
+  step,
+  t,
+  onNavigate,
+}: {
+  step: Extract<AgentStep, { kind: "block" }>;
+  t: TFunction;
+  onNavigate: (page: ActionPage) => void;
+}) {
+  const block = validateBlock(step.block);
+  if (!block) {
+    return (
+      <Text size="sm" c="var(--ocos-text-muted)" dir="auto">
+        {t("assistantPage.agent.blockInvalid")}
+      </Text>
+    );
+  }
+  return <BlockView block={block} onNavigate={onNavigate} trustAppData />;
+}
+
 export function AgentSegmentBlock({
   segment,
   t,
   onNavigate,
+  onPreviewCv,
   onUndoTool,
   undoneActionIds,
   undoFlash,
@@ -177,6 +217,7 @@ export function AgentSegmentBlock({
   segment: TurnSegmentView;
   t: TFunction;
   onNavigate: (page: ActionPage) => void;
+  onPreviewCv?: (cvId: string) => void;
   onUndoTool?: (actionId: string) => void;
   undoneActionIds: Set<string>;
   undoFlash: Record<string, string>;
@@ -196,6 +237,16 @@ export function AgentSegmentBlock({
             />
           );
         }
+        if (item.kind === "block") {
+          return (
+            <BlockStepCard
+              key={`blk-${item.step.source_tool}`}
+              step={item.step}
+              t={t}
+              onNavigate={onNavigate}
+            />
+          );
+        }
         const actionId = item.step.action_id;
         return (
           <ToolStepCard
@@ -203,6 +254,7 @@ export function AgentSegmentBlock({
             step={item.step}
             t={t}
             onNavigate={onNavigate}
+            onPreviewCv={onPreviewCv}
             onUndo={onUndoTool}
             undoDisabled={!actionId || undoneActionIds.has(actionId)}
             undoMessage={actionId ? undoFlash[actionId] : null}

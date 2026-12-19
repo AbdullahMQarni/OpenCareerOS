@@ -7,7 +7,7 @@ import {
   Title,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { type Certificate, kbCreate, kbDelete, kbUpdate } from "../../api";
 import { CardActions } from "../../components/CardActions";
@@ -17,6 +17,7 @@ import { FormModal } from "../../components/FormModal";
 import { PlusIcon } from "../../components/icons";
 import { RecordCard } from "../../components/RecordCard";
 import { formatYearMonth, yearOf } from "../../format";
+import { draftRecordTag } from "../../inbox";
 import {
   extractErrorMessage,
   isDateRangeValid,
@@ -27,17 +28,22 @@ import {
   toMonthValue,
 } from "../../kb";
 import type { Language } from "../../language";
+import { useKbFocusEdit } from "../../useKbFocusEdit";
 
 export interface CertificatesTabProps {
   language: Language;
   items: Certificate[];
   onReload: () => Promise<void>;
+  focusFactId?: string;
+  onFocusConsumed?: () => void;
 }
 
 export function CertificatesTab({
   language,
   items,
   onReload,
+  focusFactId,
+  onFocusConsumed,
 }: CertificatesTabProps) {
   const { t } = useTranslation();
 
@@ -94,18 +100,23 @@ export function CertificatesTab({
     setModalOpen(true);
   };
 
-  const openEdit = (item: Certificate) => {
-    setEditing(item);
-    form.setValues({
-      name: item.name,
-      issuer: item.issuer ?? "",
-      issued_on: toMonthValue(item.issued_on),
-      expires_on: toMonthValue(item.expires_on),
-      credential_url: item.credential_url ?? "",
-    });
-    setSaveError(null);
-    setModalOpen(true);
-  };
+  const openEdit = useCallback(
+    (item: Certificate) => {
+      setEditing(item);
+      form.setValues({
+        name: item.name,
+        issuer: item.issuer ?? "",
+        issued_on: toMonthValue(item.issued_on),
+        expires_on: toMonthValue(item.expires_on),
+        credential_url: item.credential_url ?? "",
+      });
+      setSaveError(null);
+      setModalOpen(true);
+    },
+    [form],
+  );
+
+  useKbFocusEdit(items, focusFactId, openEdit, onFocusConsumed);
 
   const handleSave = form.onSubmit(async (values) => {
     setSaving(true);
@@ -181,6 +192,7 @@ export function CertificatesTab({
             const meta = [item.issuer, dateRange, item.credential_url]
               .filter(Boolean)
               .join(" · ");
+            const draftTag = draftRecordTag(item, t("kb.common.draftBadge"));
 
             return (
               <RecordCard
@@ -188,6 +200,7 @@ export function CertificatesTab({
                 year={yearOf(item.issued_on, language)}
                 title={item.name}
                 meta={meta || undefined}
+                tags={draftTag ? [draftTag] : undefined}
                 actions={
                   <CardActions
                     editLabel={t("kb.common.edit")}

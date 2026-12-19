@@ -10,13 +10,14 @@ import {
   Title,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import { kbCreate, kbDelete, kbUpdate, type Skill } from "../../api";
 import { ConfirmModal } from "../../components/ConfirmModal";
 import { EmptyState } from "../../components/EmptyState";
 import { FormModal } from "../../components/FormModal";
 import { EditIcon, PlusIcon, TrashIcon } from "../../components/icons";
+import { KbDraftBadge } from "../../components/KbDraftBadge";
 import {
   extractErrorMessage,
   groupSkillsByCategory,
@@ -24,6 +25,7 @@ import {
   KB_SHORT_MAX_LENGTH,
   normalizeOptional,
 } from "../../kb";
+import { useKbFocusEdit } from "../../useKbFocusEdit";
 
 const SKILL_LEVELS = [
   "beginner",
@@ -35,9 +37,16 @@ const SKILL_LEVELS = [
 export interface SkillsTabProps {
   skills: Skill[];
   onReload: () => Promise<void>;
+  focusFactId?: string;
+  onFocusConsumed?: () => void;
 }
 
-export function SkillsTab({ skills, onReload }: SkillsTabProps) {
+export function SkillsTab({
+  skills,
+  onReload,
+  focusFactId,
+  onFocusConsumed,
+}: SkillsTabProps) {
   const { t } = useTranslation();
 
   const [modalOpen, setModalOpen] = useState(false);
@@ -87,16 +96,21 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
     setModalOpen(true);
   };
 
-  const openEdit = (skill: Skill) => {
-    setEditing(skill);
-    form.setValues({
-      name: skill.name,
-      category: skill.category ?? "",
-      level: skill.level ?? "",
-    });
-    setSaveError(null);
-    setModalOpen(true);
-  };
+  const openEdit = useCallback(
+    (skill: Skill) => {
+      setEditing(skill);
+      form.setValues({
+        name: skill.name,
+        category: skill.category ?? "",
+        level: skill.level ?? "",
+      });
+      setSaveError(null);
+      setModalOpen(true);
+    },
+    [form],
+  );
+
+  useKbFocusEdit(skills, focusFactId, openEdit, onFocusConsumed);
 
   const handleSave = form.onSubmit(async (values) => {
     setSaving(true);
@@ -202,6 +216,7 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
                       <Text size="sm" fw={500} dir="auto">
                         {skill.name}
                       </Text>
+                      <KbDraftBadge row={skill} />
                       {skill.level && (
                         <Text size="xs" c="var(--ocos-text-muted)">
                           ·{" "}
