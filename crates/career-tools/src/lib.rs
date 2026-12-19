@@ -34,6 +34,7 @@ const KINDS: &[&str] = &[
     "projects",
     "education",
     "certificates",
+    "languages",
 ];
 fn string(max: usize) -> Value {
     json!({"type":"string","maxLength":max})
@@ -44,7 +45,7 @@ fn schema(properties: Value, required: &[&str]) -> Value {
 impl ToolRegistry {
     pub fn builtin() -> Self {
         let status = json!({"type":"string","enum":STATUSES});
-        Self(vec![
+        let mut tools = vec![
             Tool {
                 name: "list_applications",
                 description: "List tracked applications, optionally filtered by status.",
@@ -67,7 +68,7 @@ impl ToolRegistry {
                 description:
                     "Search career facts by text; returns ids and excerpts, never contacts.",
                 input_schema: schema(
-                    json!({"query":string(200),"kinds":{"type":"array","maxItems":6,"items":{"type":"string","enum":KINDS}}}),
+                    json!({"query":string(200),"kinds":{"type":"array","maxItems":7,"items":{"type":"string","enum":KINDS}}}),
                     &["query"],
                 ),
                 risk: Risk::Read,
@@ -94,7 +95,9 @@ impl ToolRegistry {
                 risk: Risk::Write,
                 label_key: "agent.update_application_status",
             },
-        ])
+        ];
+        tools.extend(bundle::tools());
+        Self(tools)
     }
     pub fn get(&self, name: &str) -> Option<&Tool> {
         self.0.iter().find(|t| t.name == name)
@@ -142,7 +145,41 @@ impl Error {
     }
 }
 fn validate(s: &Value, v: &Value, path: &str, errors: &mut Vec<ValidationError>) {
+    if let Some(types) = s["type"].as_array() {
+        for ty in types {
+            let mut variant = s.clone();
+            variant["type"] = ty.clone();
+            let mut candidate_errors = Vec::new();
+            validate(&variant, v, path, &mut candidate_errors);
+            if candidate_errors.is_empty() {
+                return;
+            }
+        }
+        errors.push(ValidationError {
+            path: path.into(),
+            message: "incorrect type or value".into(),
+        });
+        return;
+    }
+    if let Some(variants) = s["oneOf"].as_array() {
+        let matches = variants
+            .iter()
+            .filter(|variant| {
+                let mut e = Vec::new();
+                validate(variant, v, path, &mut e);
+                e.is_empty()
+            })
+            .count();
+        if matches != 1 {
+            errors.push(ValidationError {
+                path: path.into(),
+                message: "must match one per-kind schema".into(),
+            });
+        }
+        return;
+    }
     let valid = match s["type"].as_str() {
+        Some("null") => v.is_null(),
         Some("object") => v.is_object(),
         Some("string") => v.is_string(),
         Some("integer") => v.as_i64().is_some(),
@@ -187,6 +224,12 @@ fn validate(s: &Value, v: &Value, path: &str, errors: &mut Vec<ValidationError>)
         {
             fail("too many items");
         }
+        if s["minItems"]
+            .as_u64()
+            .is_some_and(|n| items.len() < n as usize)
+        {
+            fail("too few items");
+        }
         for (i, item) in items.iter().enumerate() {
             validate(&s["items"], item, &format!("{path}[{i}]"), errors);
         }
@@ -217,6 +260,21 @@ fn validate(s: &Value, v: &Value, path: &str, errors: &mut Vec<ValidationError>)
 }
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub enum UndoRecord {
+    Proposal {
+        kind: String,
+        id: String,
+        revision: i64,
+    },
+    CvCreated {
+        id: String,
+        revision: i64,
+        application: Option<Box<Application>>,
+        application_revision: Option<i64>,
+    },
+    Link {
+        before: Box<Application>,
+        revision: i64,
+    },
     Created {
         id: String,
         revision: i64,
@@ -229,6 +287,7 @@ pub enum UndoRecord {
 #[derive(Debug, Serialize)]
 pub struct ToolOutcome {
     pub result: Value,
+    pub blocks: Vec<ToolBlock>,
     pub undo: Option<UndoRecord>,
     pub action_id: String,
 }
@@ -259,6 +318,12 @@ fn notes(a: &Application, args: &Value) -> String {
 }
 pub fn describe_pending(db: &Db, name: &str, args: &Value) -> Result<PendingSummary> {
     ToolRegistry::builtin().validate(name, args)?;
+    if matches!(
+        name,
+        "propose_fact" | "create_cv_draft" | "link_cv_to_application" | "add_application_note"
+    ) {
+        return bundle::describe(db, name, args);
+    }
     if name == "update_application_status" {
         let a = db.get_application(text(args, "id"))?;
         let mut changes = vec![Change {
@@ -376,7 +441,12 @@ pub fn execute_guarded(
                 });
                 compact_application(&after)
             }
-            _ => return Err(Error::UnknownTool),
+            _ => bundle::execute_extra(db, name, args, revision, &mut undo)?,
+        };
+        let blocks = if name == "application_stats" {
+            blocks::stats_blocks(&result)
+        } else {
+            vec![]
         };
         let result = bound_result(result);
         let tool = registry.get(name).ok_or(Error::UnknownTool)?;
@@ -393,7 +463,13 @@ pub fn execute_guarded(
                 short(&before.role, 200),
                 text(args, "status")
             ),
-            None => tool.description.into(),
+            _ => {
+                if tool.risk == Risk::Read {
+                    tool.description.into()
+                } else {
+                    describe_pending(db, name, args)?.summary
+                }
+            }
         };
         let a = AgentAction::new(
             name,
@@ -406,6 +482,7 @@ pub fn execute_guarded(
         db.record_agent_action(&a)?;
         Ok(ToolOutcome {
             result,
+            blocks,
             undo,
             action_id: a.id,
         })
@@ -418,7 +495,7 @@ fn bound_result(mut result: Value) -> Value {
             Value::Array(a) => a.iter_mut().for_each(|v| shrink(v, max)),
             Value::Object(o) => {
                 for (k, v) in o {
-                    if k != "id" {
+                    if k != "id" && !k.ends_with("_id") {
                         shrink(v, max);
                     }
                 }
@@ -453,9 +530,15 @@ fn search(db: &Db, args: &Value) -> Result<Value> {
             "projects" => serde_json::to_value(db.list_projects()?)?,
             "education" => serde_json::to_value(db.list_education()?)?,
             "certificates" => serde_json::to_value(db.list_certificates()?)?,
+            "languages" => serde_json::to_value(db.list_languages()?)?,
             _ => unreachable!(),
         };
-        for row in rows.as_array().into_iter().flatten() {
+        for row in rows
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|r| r["status"] == "verified")
+        {
             let body = [
                 "title",
                 "organization",
@@ -510,6 +593,39 @@ pub fn undo(db: &Db, id: &str) -> Result<UndoResult> {
         };
         let record: UndoRecord = serde_json::from_str(raw)?;
         let changed = match record {
+            UndoRecord::Proposal { kind, id, revision } => {
+                db.delete_proposal_if_revision(&kind, &id, revision)?
+            }
+            UndoRecord::Link { before, revision } => {
+                db.restore_application_link(&before, revision)?
+            }
+            UndoRecord::CvCreated {
+                id,
+                revision,
+                application,
+                application_revision,
+            } => {
+                if db.get_cv_version(&id).is_err() || db.get_cv_version(&id)?.revision != revision {
+                    false
+                } else if let Some(before) = application {
+                    if db.get_application(&before.id).is_err()
+                        || Some(db.get_application(&before.id)?.revision) != application_revision
+                    {
+                        false
+                    } else {
+                        if !db.restore_application_link(
+                            &before,
+                            application_revision.ok_or(Error::Conflict)?,
+                        )? || !db.delete_cv_if_revision(&id, revision)?
+                        {
+                            return Err(Error::Conflict);
+                        }
+                        true
+                    }
+                } else {
+                    db.delete_cv_if_revision(&id, revision)?
+                }
+            }
             UndoRecord::Created { id, revision } => {
                 db.delete_application_if_revision(&id, revision)?
             }
@@ -544,3 +660,11 @@ pub fn undo(db: &Db, id: &str) -> Result<UndoResult> {
 }
 #[cfg(test)]
 mod tests;
+
+mod bundle;
+pub use bundle::confirmation_state;
+mod playbooks;
+pub use playbooks::*;
+
+mod blocks;
+pub use blocks::ToolBlock;

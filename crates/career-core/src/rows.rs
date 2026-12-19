@@ -37,6 +37,10 @@ pub(crate) fn row_contact(row: &Row<'_>) -> rusqlite::Result<Contact> {
 
 pub(crate) fn row_education(row: &Row<'_>) -> rusqlite::Result<Education> {
     Ok(Education {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         institution: row.get("institution")?,
         degree: row.get("degree")?,
@@ -53,6 +57,10 @@ pub(crate) fn row_education(row: &Row<'_>) -> rusqlite::Result<Education> {
 
 pub(crate) fn row_language(row: &Row<'_>) -> rusqlite::Result<Language> {
     Ok(Language {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         name: row.get("name")?,
         proficiency: row.get("proficiency")?,
@@ -64,6 +72,10 @@ pub(crate) fn row_language(row: &Row<'_>) -> rusqlite::Result<Language> {
 
 pub(crate) fn row_project(row: &Row<'_>) -> rusqlite::Result<Project> {
     Ok(Project {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         name: row.get("name")?,
         description: row.get("description")?,
@@ -79,6 +91,10 @@ pub(crate) fn row_project(row: &Row<'_>) -> rusqlite::Result<Project> {
 
 pub(crate) fn row_certificate(row: &Row<'_>) -> rusqlite::Result<Certificate> {
     Ok(Certificate {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         name: row.get("name")?,
         issuer: row.get("issuer")?,
@@ -93,6 +109,10 @@ pub(crate) fn row_certificate(row: &Row<'_>) -> rusqlite::Result<Certificate> {
 
 pub(crate) fn row_position(row: &Row<'_>) -> rusqlite::Result<Position> {
     Ok(Position {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         title: row.get("title")?,
         organization: row.get("organization")?,
@@ -109,6 +129,10 @@ pub(crate) fn row_position(row: &Row<'_>) -> rusqlite::Result<Position> {
 
 pub(crate) fn row_skill(row: &Row<'_>) -> rusqlite::Result<Skill> {
     Ok(Skill {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         name: row.get("name")?,
         category: row.get("category")?,
@@ -121,6 +145,10 @@ pub(crate) fn row_skill(row: &Row<'_>) -> rusqlite::Result<Skill> {
 
 pub(crate) fn row_achievement(row: &Row<'_>) -> rusqlite::Result<Achievement> {
     Ok(Achievement {
+        status: row.get("status")?,
+        source: row.get("source")?,
+        source_detail: row.get("source_detail")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         text: row.get("text")?,
         metric: opt_str(row, "metric")?,
@@ -134,6 +162,8 @@ pub(crate) fn row_achievement(row: &Row<'_>) -> rusqlite::Result<Achievement> {
 
 pub(crate) fn row_cv_version(row: &Row<'_>) -> rusqlite::Result<CvVersion> {
     Ok(CvVersion {
+        origin: row.get("origin")?,
+        revision: row.get("revision")?,
         id: row.get("id")?,
         name: row.get("name")?,
         language: row.get("language")?,

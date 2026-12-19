@@ -62,6 +62,30 @@ fn rewrite_schema(source: &Path, destination: &Path, version: i64) {
         if name == "manifest.json" || name == "backup.json" {
             let mut value: Value = serde_json::from_slice(bytes).unwrap();
             value["schema_version"] = json!(version);
+            if name == "backup.json" && version < 4 {
+                let tables = value["tables"].as_object_mut().unwrap();
+                tables.remove("cv_claims");
+                for kind in [
+                    "positions",
+                    "achievements",
+                    "skills",
+                    "projects",
+                    "education",
+                    "certificates",
+                    "languages",
+                ] {
+                    for row in tables[kind].as_array_mut().unwrap() {
+                        for col in ["status", "source", "source_detail", "revision"] {
+                            row.as_object_mut().unwrap().remove(col);
+                        }
+                    }
+                }
+                for row in tables["cv_versions"].as_array_mut().unwrap() {
+                    for col in ["origin", "revision"] {
+                        row.as_object_mut().unwrap().remove(col);
+                    }
+                }
+            }
             *bytes = serde_json::to_vec(&value).unwrap();
         }
     }

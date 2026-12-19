@@ -13,7 +13,7 @@ fn create(db: &Db) -> ToolOutcome {
 #[test]
 fn registry_metadata_and_validation() {
     let r = ToolRegistry::builtin();
-    assert_eq!(r.0.len(), 5);
+    assert_eq!(r.0.len(), 15);
     for t in &r.0 {
         assert!(t.input_schema.is_object());
         assert!(!t.label_key.is_empty());
@@ -172,4 +172,259 @@ fn backups_preserve_audit_and_revision_and_accept_older_schema() {
     restored.import_json(&old).unwrap();
     assert_eq!(restored.get_application(id).unwrap().revision, 1);
     assert!(restored.list_agent_actions(50).unwrap().is_empty());
+}
+#[test]
+fn bundle_tools_validate_per_kind_and_never_propose_verified_facts() {
+    let db = db();
+    let registry = ToolRegistry::builtin();
+    registry
+        .validate(
+            "propose_fact",
+            &json!({"kind":"position","fields":{"title":"Engineer","end_date":null,"lang":null}}),
+        )
+        .unwrap();
+    assert!(registry
+        .validate(
+            "propose_fact",
+            &json!({"kind":"position","fields":{"title":null}})
+        )
+        .is_err());
+    for args in [
+        json!({"kind":"skill","fields":{"name":"Rust","status":"verified"}}),
+        json!({"kind":"position","fields":{"name":"wrong"}}),
+        json!({"kind":"language","fields":{"name":"Arabic","source":"user"}}),
+    ] {
+        assert!(registry.validate("propose_fact", &args).is_err());
+    }
+    for (kind, fields) in [
+        ("position", json!({"title":"Engineer"})),
+        ("achievement", json!({"text":"Built a system"})),
+        ("skill", json!({"name":"Rust"})),
+        ("project", json!({"name":"Portal"})),
+        ("education", json!({"institution":"University"})),
+        ("certificate", json!({"name":"Certificate"})),
+        ("language", json!({"name":"Arabic"})),
+    ] {
+        let args = json!({"kind":kind,"fields":fields});
+        let summary = describe_pending(&db, "propose_fact", &args).unwrap();
+        assert!(summary
+            .changes
+            .iter()
+            .any(|c| c.field == "status" && c.after.as_deref() == Some("draft")));
+        let out = execute(&db, "propose_fact", &args).unwrap();
+        assert_eq!(out.result["status"], "draft");
+        assert!(undo(&db, &out.action_id).unwrap().ok);
+    }
+    let out = execute(
+        &db,
+        "propose_fact",
+        &json!({"kind":"skill","fields":{"name":"Rust"}}),
+    )
+    .unwrap();
+    let id = out.result["id"].as_str().unwrap();
+    assert!(execute(&db, "search_facts", &json!({"query":"Rust"}))
+        .unwrap()
+        .result
+        .as_array()
+        .unwrap()
+        .is_empty());
+    assert!(execute(&db, "get_fact", &json!({"kind":"skill","id":id})).is_err());
+    db.inbox_decide("skill", id, true).unwrap();
+    assert!(!undo(&db, &out.action_id).unwrap().ok);
+    assert_eq!(
+        execute(&db, "get_fact", &json!({"kind":"skill","id":id}))
+            .unwrap()
+            .result["status"],
+        "verified"
+    );
+}
+fn cv_args(db: &Db) -> Value {
+    let a = db
+        .create_achievement(&career_core::NewAchievement {
+            text: "Delivered 20% at Acme".into(),
+            ..Default::default()
+        })
+        .unwrap();
+    json!({"name":"Tailored","language":"en","items":[{"kind":"achievement","id":a.id}],"claims":[{"item_kind":"achievement","item_id":a.id,"text":"Delivered 20% at Acme","evidence":[{"kind":"achievement","id":a.id}]}]})
+}
+#[test]
+fn cv_creation_claim_review_and_undo_conflicts() {
+    let db = db();
+    let args = cv_args(&db);
+    let desc = describe_pending(&db, "create_cv_draft", &args).unwrap();
+    assert!(desc
+        .changes
+        .iter()
+        .any(|c| c.after.as_ref().is_some_and(|s| s.contains("Acme"))));
+    let out = execute(&db, "create_cv_draft", &args).unwrap();
+    let id = out.result["id"].as_str().unwrap();
+    assert_eq!(db.get_cv_version(id).unwrap().origin, "agent");
+    assert!(undo(&db, &out.action_id).unwrap().ok);
+    let out = execute(&db, "create_cv_draft", &args).unwrap();
+    let id = out.result["id"].as_str().unwrap();
+    let claim = db.cv_claims_list(id).unwrap().remove(0);
+    db.cv_claim_decide(&claim.id, true, None).unwrap();
+    assert!(!undo(&db, &out.action_id).unwrap().ok);
+    let got = execute(&db, "get_cv", &json!({"cv_id":id})).unwrap();
+    assert_eq!(got.result["items"][0]["fact_id"], args["items"][0]["id"]);
+    assert_eq!(
+        got.result["items"][0]["data"]["text"],
+        "Delivered 20% at Acme"
+    );
+}
+#[test]
+fn notes_links_and_linked_creation_are_guarded_and_reversible() {
+    let db = db();
+    let app = create(&db);
+    let id = app.result["id"].as_str().unwrap();
+    let args = cv_args(&db);
+    let cv = execute(&db, "create_cv_draft", &args).unwrap();
+    let cv_id = cv.result["id"].as_str().unwrap();
+    let args = json!({"application_id":id,"note":"Follow up"});
+    let summary = describe_pending(&db, "add_application_note", &args).unwrap();
+    assert!(summary.summary.contains("Acme"));
+    assert_eq!(summary.changes[0].before.as_deref(), Some("original"));
+    let out = execute_guarded(&db, "add_application_note", &args, Some(1)).unwrap();
+    let a = db.get_application(id).unwrap();
+    assert!(a
+        .notes
+        .contains(&format!("[{}] Follow up", career_core::agent_date())));
+    assert!(execute_guarded(&db, "add_application_note", &args, Some(1)).is_err());
+    assert!(undo(&db, &out.action_id).unwrap().ok);
+    assert_eq!(db.get_application(id).unwrap().notes, "original");
+    let args = json!({"application_id":id,"cv_id":cv_id});
+    assert!(describe_pending(&db, "link_cv_to_application", &args)
+        .unwrap()
+        .changes[0]
+        .after
+        .as_ref()
+        .unwrap()
+        .contains("Tailored"));
+    let out = execute(&db, "link_cv_to_application", &args).unwrap();
+    assert_eq!(
+        db.get_application(id).unwrap().cv_version_id.as_deref(),
+        Some(cv_id)
+    );
+    assert!(!undo(&db, &cv.action_id).unwrap().ok);
+    assert!(undo(&db, &out.action_id).unwrap().ok);
+    assert!(db.get_application(id).unwrap().cv_version_id.is_none());
+    let mut args = cv_args(&db);
+    args["application_id"] = json!(id);
+    let out = execute(&db, "create_cv_draft", &args).unwrap();
+    assert!(db.get_application(id).unwrap().cv_version_id.is_some());
+    assert!(undo(&db, &out.action_id).unwrap().ok);
+    assert!(db.get_application(id).unwrap().cv_version_id.is_none());
+    let out = execute(&db, "create_cv_draft", &args).unwrap();
+    execute(
+        &db,
+        "add_application_note",
+        &json!({"application_id":id,"note":"user changed application"}),
+    )
+    .unwrap();
+    assert!(!undo(&db, &out.action_id).unwrap().ok);
+    assert!(db
+        .get_cv_version(out.result["id"].as_str().unwrap())
+        .is_ok());
+}
+#[test]
+fn all_new_writes_roll_back_if_the_audit_cannot_be_inserted() {
+    let db = db();
+    let a = create(&db);
+    let args = cv_args(&db);
+    let cv = execute(&db, "create_cv_draft", &args).unwrap();
+    let id = a.result["id"].as_str().unwrap();
+    db.connection().execute_batch("CREATE TRIGGER reject_audit BEFORE INSERT ON agent_actions BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
+    for (name, args) in [
+        (
+            "propose_fact",
+            json!({"kind":"position","fields":{"title":"Draft"}}),
+        ),
+        ("create_cv_draft", args),
+        (
+            "link_cv_to_application",
+            json!({"application_id":id,"cv_id":cv.result["id"]}),
+        ),
+        (
+            "add_application_note",
+            json!({"application_id":id,"note":"Should roll back"}),
+        ),
+    ] {
+        let before = db.export_json().unwrap()["tables"].clone();
+        assert!(execute(&db, name, &args).is_err(), "{name}");
+        assert_eq!(db.export_json().unwrap()["tables"], before, "{name}");
+    }
+}
+#[test]
+fn stats_blocks_match_adr_schema_and_real_counts_and_ui_ids_are_validated() {
+    let db = db();
+    let a = create(&db);
+    let id = a.result["id"].as_str().unwrap();
+    db.connection()
+        .execute(
+            "UPDATE applications SET applied_on=date('now'),status='applied' WHERE id=?1",
+            [id],
+        )
+        .unwrap();
+    let out = execute(&db, "application_stats", &json!({})).unwrap();
+    assert_eq!(out.result["by_status"]["applied"], 1);
+    assert_eq!(out.result["per_week"].as_array().unwrap().len(), 8);
+    assert_eq!(
+        out.result["per_week"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|w| w["count"].as_u64().unwrap())
+            .sum::<u64>(),
+        1
+    );
+    assert_eq!(out.blocks.len(), 2);
+    for block in &out.blocks {
+        assert!(block.valid());
+        let v = serde_json::to_value(block).unwrap();
+        assert!(v["data_ref"]
+            .as_str()
+            .unwrap()
+            .starts_with("application_stats."));
+        if v["type"] == "chart" {
+            assert_eq!(v["kind"], "bar");
+            assert_eq!(v["series"][0]["values"].as_array().unwrap().len(), 8);
+        } else {
+            assert_eq!(v["type"], "stats");
+            assert_eq!(v["items"].as_array().unwrap().len(), 6);
+        }
+    }
+    assert!(execute(&db, "open_page", &json!({"page":"file:///etc/passwd"})).is_err());
+    assert!(execute(&db, "preview_cv", &json!({"cv_id":"missing"})).is_err());
+    assert_eq!(
+        execute(&db, "open_page", &json!({"page":"inbox"}))
+            .unwrap()
+            .result["ui_action"]["type"],
+        "open_page"
+    );
+    for p in PLAYBOOKS {
+        assert!(!p.name.is_empty() && !p.description.is_empty() && !p.body.is_empty());
+        for name in p.tools {
+            assert!(ToolRegistry::builtin().get(name).is_some());
+        }
+        assert!(playbook(p.name).is_some());
+    }
+    assert!(playbook("untrusted path").is_none());
+}
+#[test]
+fn confirmation_snapshot_tracks_evidence_edits_and_base_cv_and_application_changes() {
+    let db = db();
+    let args = cv_args(&db);
+    let before = confirmation_state(&db, "create_cv_draft", &args).unwrap();
+    db.update_achievement(
+        args["items"][0]["id"].as_str().unwrap(),
+        &career_core::NewAchievement {
+            text: "Changed 21%".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_ne!(
+        before,
+        confirmation_state(&db, "create_cv_draft", &args).unwrap()
+    );
 }

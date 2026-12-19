@@ -965,6 +965,15 @@ impl Db {
                 ],
             )?;
         }
+        let mut claims = self
+            .conn
+            .prepare("SELECT id FROM cv_claims WHERE cv_id=?1")?;
+        let ids = claims
+            .query_map([id], |r| r.get::<_, String>(0))?
+            .collect::<std::result::Result<Vec<_>, _>>()?;
+        for claim_id in ids {
+            tx.execute("INSERT INTO cv_claims(id,cv_id,item_kind,item_id,text,evidence_json,status,checks_json,created_at,decided_at) SELECT ?1,?2,item_kind,item_id,text,evidence_json,status,checks_json,?3,decided_at FROM cv_claims WHERE id=?4",params![new_id(),copy_id,now,claim_id])?;
+        }
         let copy = self.get_cv_version(&copy_id)?;
         tx.commit()?;
         Ok(copy)
@@ -1085,7 +1094,10 @@ impl Db {
         sort_order: i32,
     ) -> Result<CvItem> {
         self.get_cv_version(cv_id)?;
-        if !fact_exists(&self.conn, fact_type, fact_id)? {
+        if !fact_exists(&self.conn, fact_type, fact_id)?
+            || load_fact_json(&self.conn, fact_type, fact_id)?
+                .is_some_and(|v| v.get("status").is_some_and(|s| s != "verified"))
+        {
             return Err(Error::FactUnavailable {
                 fact_type: fact_type.to_string(),
                 fact_id: fact_id.to_string(),
@@ -1175,10 +1187,14 @@ impl Db {
             let Some(mut data) = load_fact_json(&self.conn, &item.fact_type, &item.fact_id)? else {
                 continue;
             };
+            if data.get("status").is_some_and(|s| s != "verified") {
+                continue;
+            }
             if let Some(ref overrides_raw) = item.overrides_json {
                 let patch: serde_json::Value = serde_json::from_str(overrides_raw)?;
                 json_merge(&mut data, &patch);
             }
+            self.apply_accepted_claim(cv_id, &item.fact_type, &item.fact_id, &mut data)?;
             items.push(ResolvedCvItem {
                 fact_type: item.fact_type,
                 fact_id: item.fact_id,

@@ -26,3 +26,6 @@ pub use models::{
     ResolvedCv, ResolvedCvItem, Skill, UpdateCvItem,
 };
 pub use text::ats_text;
+
+mod proposals;
+pub use proposals::*;

@@ -414,3 +414,47 @@ mod tests {
         assert_eq!(doc.sections[0].entries[0].title, "Override");
     }
 }
+#[cfg(test)]
+mod draft_output_tests {
+    use super::*;
+    use career_core::{open_in_memory, NewCvVersion};
+    use serde_json::json;
+    #[test]
+    fn drafts_never_enter_pdf_or_preview_documents() {
+        let db = open_in_memory().unwrap();
+        let cv = db
+            .create_cv_version(&NewCvVersion {
+                name: "Draft isolation".into(),
+                language: "en".into(),
+                template_id: None,
+                section_order: None,
+                preserve_diacritics: None,
+                layout: None,
+            })
+            .unwrap();
+        for kind in career_core::FACT_KINDS {
+            let fields = match *kind {
+                "position" => json!({"title":"DRAFT-PRIVATE"}),
+                "achievement" => json!({"text":"DRAFT-PRIVATE"}),
+                "education" => json!({"institution":"DRAFT-PRIVATE"}),
+                _ => json!({"name":"DRAFT-PRIVATE"}),
+            };
+            let fact = db.propose_fact(kind, fields).unwrap();
+            let id = fact["id"].as_str().unwrap();
+            db.connection().execute("INSERT INTO cv_items(id,cv_id,fact_type,fact_id,sort_order,created_at,updated_at) VALUES(?1,?2,?3,?1,0,'now','now')",[id,&cv.id,career_core::fact_table(kind).unwrap()]).unwrap();
+        }
+        let resolved = db.resolve_cv(&cv.id).unwrap();
+        let document = to_document(&resolved, None, &[]);
+        assert!(document.sections.is_empty());
+        assert!(!serde_json::to_string(&document)
+            .unwrap()
+            .contains("DRAFT-PRIVATE"));
+        let template = career_pdf::find_template(None, "ats").unwrap();
+        assert!(career_pdf::render_pdf(&document, &template)
+            .unwrap()
+            .starts_with(b"%PDF-"));
+        let pages = career_pdf::render_svg_pages(&document, &template).unwrap();
+        assert!(!pages.is_empty());
+        assert!(pages.iter().all(|p| !p.contains("DRAFT-PRIVATE")));
+    }
+}

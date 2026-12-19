@@ -19,9 +19,17 @@ impl LlmClient for Fake {
     fn complete_with_tools(
         &self,
         turns: &[TurnMsg],
-        _: &[ToolSpec],
+        specs: &[ToolSpec],
         _: &ToolOptions,
     ) -> Result<ToolTurn, AiError> {
+        if let Some(TurnMsg::System { text }) = turns.first() {
+            for p in career_tools::PLAYBOOKS {
+                if text.contains(p.body) {
+                    assert_eq!(specs.len(), p.tools.len());
+                    assert!(specs.iter().all(|s| p.tools.contains(&s.name.as_str())));
+                }
+            }
+        }
         self.seen.lock().unwrap().push(turns.to_vec());
         if let Some(c) = &self.cancel {
             c.store(true, Ordering::SeqCst);
@@ -472,4 +480,117 @@ fn token_totals_are_cumulative_across_confirmation_resumes() {
     let done = approve(&h, &db, "w", true);
     assert_eq!(done.usage.input_tokens, Some(8));
     assert_eq!(done.usage.output_tokens, Some(5));
+}
+#[test]
+fn tool_blocks_and_ui_actions_are_structured_agent_steps() {
+    let (h, db, _) = setup(vec![
+        calls(vec![
+            call("s", "application_stats", json!({})),
+            call("p", "open_page", json!({"page":"inbox"})),
+        ]),
+        answer("Ready"),
+    ]);
+    let turn = start(&h, &db);
+    assert_eq!(turn.status, "done");
+    assert_eq!(
+        turn.steps
+            .iter()
+            .filter(
+                |s| matches!(s,AgentStep::Block{source_tool,..} if source_tool=="application_stats")
+            )
+            .count(),
+        2
+    );
+    assert!(turn.steps.iter().any(|s| matches!(
+        s,
+        AgentStep::Tool {
+            ui_action: Some(UiAction::OpenPage { page: Page::Inbox }),
+            ..
+        }
+    )));
+}
+#[test]
+fn named_playbooks_inject_body_and_reject_out_of_scope_calls() {
+    let (h, db, seen) = setup(vec![
+        calls(vec![create("forbidden")]),
+        answer("Ask about your work"),
+    ]);
+    let turn = send_with_playbook(
+        &h,
+        &db,
+        "Interview me".into(),
+        ContextMode::None,
+        Some("capture".into()),
+    )
+    .unwrap();
+    assert_eq!(turn.status, "done");
+    assert!(turn.pending.is_empty());
+    assert!(db.lock().unwrap().list_applications().unwrap().is_empty());
+    let seen = seen.lock().unwrap();
+    assert!(
+        matches!(&seen[0][0],TurnMsg::System{text} if text.contains(career_tools::playbook("capture").unwrap().body))
+    );
+    assert!(turn
+        .steps
+        .iter()
+        .any(|s| matches!(s,AgentStep::Tool{status,..} if status=="error")));
+}
+#[test]
+fn unknown_playbook_does_not_send_anything() {
+    let (h, db, seen) = setup(vec![]);
+    assert!(send_with_playbook(
+        &h,
+        &db,
+        "Hi".into(),
+        ContextMode::None,
+        Some("missing".into())
+    )
+    .is_err());
+    assert!(seen.lock().unwrap().is_empty());
+}
+#[test]
+fn proposal_confirm_inbox_approve_and_undo_conflict() {
+    let (h, db, _) = setup(vec![
+        calls(vec![call(
+            "draft",
+            "propose_fact",
+            json!({"kind":"skill","fields":{"name":"Rust"}}),
+        )]),
+        answer("Review the Inbox"),
+    ]);
+    let turn = start(&h, &db);
+    assert_eq!(turn.status, "needs_confirmation");
+    assert!(db.lock().unwrap().inbox_list().unwrap().is_empty());
+    let turn = approve(&h, &db, "draft", true);
+    assert_eq!(turn.status, "done");
+    let db = db.lock().unwrap();
+    let item = db.inbox_list().unwrap().remove(0);
+    let action = db.list_agent_actions(10).unwrap().remove(0);
+    db.inbox_decide(&item.kind, &item.id, true).unwrap();
+    assert!(!career_tools::undo(&db, &action.id).unwrap().ok);
+}
+#[test]
+fn stale_cv_evidence_confirmation_does_not_create_a_cv() {
+    let (h, db, _) = setup(vec![
+        calls(vec![call(
+            "cv",
+            "create_cv_draft",
+            json!({"name":"Tailored","language":"en","items":[],"claims":[],"base_cv_id":"base"}),
+        )]),
+        answer("Evidence changed; confirm again"),
+    ]);
+    {
+        let db = db.lock().unwrap();
+        db.connection().execute("INSERT INTO cv_versions(id,name,language,created_at,updated_at) VALUES('base','Base','en','now','now')",[]).unwrap();
+    }
+    let turn = start(&h, &db);
+    assert_eq!(turn.status, "needs_confirmation");
+    db.lock()
+        .unwrap()
+        .connection()
+        .execute("UPDATE cv_versions SET name='Changed' WHERE id='base'", [])
+        .unwrap();
+    let turn = approve(&h, &db, "cv", true);
+    assert!(turn.steps.iter().any(|s|matches!(s,AgentStep::Tool{status,result_summary,..} if status=="error"&&result_summary.contains("conflict"))));
+    assert_eq!(db.lock().unwrap().list_cv_versions().unwrap().len(), 1);
 }

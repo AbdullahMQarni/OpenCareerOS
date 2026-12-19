@@ -26,6 +26,10 @@ pub struct Contact {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Education {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub institution: String,
     pub degree: String,
@@ -41,6 +45,10 @@ pub struct Education {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Language {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub name: String,
     pub proficiency: String,
@@ -51,6 +59,10 @@ pub struct Language {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Project {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub name: String,
     pub description: String,
@@ -65,6 +77,10 @@ pub struct Project {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Certificate {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub name: String,
     pub issuer: String,
@@ -78,6 +94,10 @@ pub struct Certificate {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Position {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub title: String,
     pub organization: String,
@@ -93,6 +113,10 @@ pub struct Position {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Skill {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub name: String,
     pub category: String,
@@ -104,6 +128,10 @@ pub struct Skill {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Achievement {
+    pub status: String,
+    pub source: String,
+    pub source_detail: Option<String>,
+    pub revision: i64,
     pub id: String,
     pub text: String,
     pub metric: Option<String>,
@@ -116,6 +144,8 @@ pub struct Achievement {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct CvVersion {
+    pub origin: String,
+    pub revision: i64,
     pub id: String,
     pub name: String,
     pub language: String,

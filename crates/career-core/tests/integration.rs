@@ -119,6 +119,7 @@ fn duplicated_cv_preserves_content_and_isolates_edits() {
         .add_cv_item(&original.id, "positions", &deleted_pos.id, 9)
         .unwrap();
     db.soft_delete_cv_item(&deleted.id).unwrap();
+    let original = db.get_cv_version(&original.id).unwrap();
     let original_items = db.list_cv_items(&original.id).unwrap();
     let original_resolved = db.resolve_cv(&original.id).unwrap();
 

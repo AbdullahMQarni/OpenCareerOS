@@ -30,10 +30,12 @@ const ALL_TABLES: &[&str] = &[
     "cv_items",
     "applications",
     "agent_actions",
+    "cv_claims",
 ];
 
 /// Child tables first (respect foreign keys).
 const DELETE_TABLE_ORDER: &[&str] = &[
+    "cv_claims",
     "agent_actions",
     "cv_items",
     "applications",
@@ -229,6 +231,25 @@ impl Db {
             report.counts.insert(table.to_string(), inserted);
         }
 
+        // Item triggers bump parent revisions during import; restore the recorded values last.
+        if let Some(rows) = tables_obj
+            .get("cv_versions")
+            .and_then(serde_json::Value::as_array)
+        {
+            for row in rows {
+                tx.execute(
+                    "UPDATE cv_versions SET revision=-1 WHERE id=?1",
+                    [row["id"].as_str().unwrap_or("")],
+                )?;
+                tx.execute(
+                    "UPDATE cv_versions SET revision=?2 WHERE id=?1",
+                    rusqlite::params![
+                        row["id"].as_str().unwrap_or(""),
+                        row["revision"].as_i64().unwrap_or(1)
+                    ],
+                )?;
+            }
+        }
         tx.commit()?;
         Ok(report)
     }

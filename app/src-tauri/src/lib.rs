@@ -664,6 +664,11 @@ pub fn run() {
             set_position_skills,
             profile_get,
             profile_upsert,
+            inbox_list,
+            inbox_approve,
+            inbox_reject,
+            cv_claims_list,
+            cv_claim_decide,
             cv_list,
             cv_create,
             cv_duplicate,
@@ -686,4 +691,60 @@ pub fn run() {
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenCareerOS");
+}
+
+#[tauri::command]
+fn inbox_list(state: State<'_, DbState>) -> Result<Vec<career_core::InboxItem>, String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .inbox_list()
+        .map_err(|_| "Could not read Inbox".into())
+}
+#[tauri::command]
+fn inbox_approve(state: State<'_, DbState>, kind: String, id: String) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .inbox_decide(&kind, &id, true)
+        .map_err(|_| "Could not approve draft".into())
+}
+#[tauri::command]
+fn inbox_reject(state: State<'_, DbState>, kind: String, id: String) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .inbox_decide(&kind, &id, false)
+        .map_err(|_| "Could not reject draft".into())
+}
+#[tauri::command]
+fn cv_claims_list(
+    state: State<'_, DbState>,
+    cv_id: String,
+) -> Result<Vec<career_core::CvClaim>, String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .cv_claims_list(&cv_id)
+        .map_err(|_| "Could not read claims".into())
+}
+#[tauri::command]
+fn cv_claim_decide(
+    state: State<'_, DbState>,
+    claim_id: String,
+    accept: bool,
+    edited_text: Option<String>,
+) -> Result<career_core::CvClaim, String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .cv_claim_decide(&claim_id, accept, edited_text.as_deref())
+        .map_err(|_| {
+            "Could not decide claim: text must be supported by existing verified evidence".into()
+        })
 }

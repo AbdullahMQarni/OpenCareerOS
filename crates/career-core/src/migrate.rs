@@ -169,5 +169,110 @@ pub fn migrations() -> Migrations<'static> {
         M::up("ALTER TABLE cv_versions ADD COLUMN layout_json TEXT NOT NULL DEFAULT '{}';"),
         M::up("ALTER TABLE applications ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
 CREATE TABLE agent_actions (id TEXT PRIMARY KEY NOT NULL, at TEXT NOT NULL, tool TEXT NOT NULL, label TEXT NOT NULL, summary TEXT NOT NULL, args_json TEXT NOT NULL, result_json TEXT NOT NULL, undo_json TEXT, source TEXT NOT NULL, undone_at TEXT);"),
+        M::up(r"ALTER TABLE positions ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE positions ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE positions ADD COLUMN source_detail TEXT;
+ALTER TABLE positions ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER positions_revision AFTER UPDATE ON positions WHEN NEW.revision = OLD.revision BEGIN UPDATE positions SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE achievements ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE achievements ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE achievements ADD COLUMN source_detail TEXT;
+ALTER TABLE achievements ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER achievements_revision AFTER UPDATE ON achievements WHEN NEW.revision = OLD.revision BEGIN UPDATE achievements SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE skills ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE skills ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE skills ADD COLUMN source_detail TEXT;
+ALTER TABLE skills ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER skills_revision AFTER UPDATE ON skills WHEN NEW.revision = OLD.revision BEGIN UPDATE skills SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE projects ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE projects ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE projects ADD COLUMN source_detail TEXT;
+ALTER TABLE projects ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER projects_revision AFTER UPDATE ON projects WHEN NEW.revision = OLD.revision BEGIN UPDATE projects SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE education ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE education ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE education ADD COLUMN source_detail TEXT;
+ALTER TABLE education ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER education_revision AFTER UPDATE ON education WHEN NEW.revision = OLD.revision BEGIN UPDATE education SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE certificates ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE certificates ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE certificates ADD COLUMN source_detail TEXT;
+ALTER TABLE certificates ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER certificates_revision AFTER UPDATE ON certificates WHEN NEW.revision = OLD.revision BEGIN UPDATE certificates SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE languages ADD COLUMN status TEXT NOT NULL DEFAULT 'verified' CHECK(status IN ('draft','verified'));
+ALTER TABLE languages ADD COLUMN source TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE languages ADD COLUMN source_detail TEXT;
+ALTER TABLE languages ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER languages_revision AFTER UPDATE ON languages WHEN NEW.revision = OLD.revision BEGIN UPDATE languages SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+ALTER TABLE cv_versions ADD COLUMN origin TEXT NOT NULL DEFAULT 'user';
+ALTER TABLE cv_versions ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TRIGGER cv_revision AFTER UPDATE ON cv_versions WHEN NEW.revision=OLD.revision BEGIN UPDATE cv_versions SET revision=OLD.revision+1 WHERE id=NEW.id; END;
+CREATE TRIGGER cv_items_insert AFTER INSERT ON cv_items BEGIN UPDATE cv_versions SET revision=revision+1 WHERE id=NEW.cv_id; END;
+CREATE TRIGGER cv_items_update AFTER UPDATE ON cv_items BEGIN UPDATE cv_versions SET revision=revision+1 WHERE id=NEW.cv_id; END;
+CREATE TRIGGER cv_items_delete AFTER DELETE ON cv_items BEGIN UPDATE cv_versions SET revision=revision+1 WHERE id=OLD.cv_id; END;
+CREATE TABLE cv_claims(id TEXT PRIMARY KEY NOT NULL, cv_id TEXT NOT NULL REFERENCES cv_versions(id) ON DELETE CASCADE, item_kind TEXT NOT NULL, item_id TEXT NOT NULL, text TEXT NOT NULL, evidence_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('pending','accepted','rejected')), checks_json TEXT NOT NULL, created_at TEXT NOT NULL, decided_at TEXT);
+CREATE TRIGGER claim_update AFTER UPDATE ON cv_claims BEGIN UPDATE cv_versions SET revision=revision+1 WHERE id=NEW.cv_id; END;"),
     ])
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn one_upgrade_from_v3_preserves_rows_and_defaults_all_fact_kinds() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        migrations().to_version(&mut conn, 3).unwrap();
+        for (table, field) in [
+            ("positions", "title"),
+            ("achievements", "text"),
+            ("skills", "name"),
+            ("projects", "name"),
+            ("education", "institution"),
+            ("certificates", "name"),
+            ("languages", "name"),
+        ] {
+            conn.execute(&format!("INSERT INTO {table}(id,{field},created_at,updated_at) VALUES('existing','Recorded fact','now','now')"),[]).unwrap();
+        }
+        migrations().to_latest(&mut conn).unwrap();
+        migrations().to_latest(&mut conn).unwrap();
+        assert_eq!(
+            conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            4
+        );
+        for table in [
+            "positions",
+            "achievements",
+            "skills",
+            "projects",
+            "education",
+            "certificates",
+            "languages",
+        ] {
+            let (status,source,detail,revision):(String,String,Option<String>,i64)=conn.query_row(&format!("SELECT status,source,source_detail,revision FROM {table} WHERE id='existing'"),[],|r|Ok((r.get(0)?,r.get(1)?,r.get(2)?,r.get(3)?))).unwrap();
+            assert_eq!(
+                (status.as_str(), source.as_str(), detail, revision),
+                ("verified", "user", None, 1)
+            );
+            conn.execute(
+                &format!("UPDATE {table} SET updated_at='later' WHERE id='existing'"),
+                [],
+            )
+            .unwrap();
+            assert_eq!(
+                conn.query_row(
+                    &format!("SELECT revision FROM {table} WHERE id='existing'"),
+                    [],
+                    |r| r.get::<_, i64>(0)
+                )
+                .unwrap(),
+                2
+            );
+        }
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM cv_claims", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
 }
