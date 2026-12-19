@@ -47,6 +47,7 @@ import {
 } from "./kb";
 import { type Language, languageDirection, resolveLanguage } from "./language";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
+import { AssistantPage } from "./pages/AssistantPage";
 import { CvsPage } from "./pages/CvsPage";
 import { ExperiencePage } from "./pages/ExperiencePage";
 import { KnowledgePage } from "./pages/KnowledgePage";
@@ -327,6 +328,14 @@ export default function App() {
           <ApplicationsPage
             greetingLine={greetingLine}
             topSlot={mobileTopBar}
+          />
+        );
+      case "assistant":
+        return (
+          <AssistantPage
+            greetingLine={greetingLine}
+            topSlot={mobileTopBar}
+            onOpenSettings={() => setActivePage("settings")}
           />
         );
       case "settings":

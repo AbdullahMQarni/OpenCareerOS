@@ -363,6 +363,30 @@ export const aiModels = (provider?: AiProviderId, baseUrl?: string | null) =>
   invoke<AiModel[]>("ai_models", { provider, baseUrl });
 export const aiTest = () => invoke<AiTestResult>("ai_test");
 
+export type ContextMode = "none" | "profile" | "all";
+
+export interface ChatMessage {
+  role: "user" | "assistant";
+  content: string;
+}
+
+export interface ContextPreview {
+  text: string;
+  facts: number;
+  chars: number;
+}
+
+export interface ChatReply {
+  reply: string;
+  model: string;
+  host: string;
+}
+
+export const aiContextPreview = (mode: ContextMode) =>
+  invoke<ContextPreview>("ai_context_preview", { mode });
+export const aiChat = (messages: ChatMessage[], context: ContextMode) =>
+  invoke<ChatReply>("ai_chat", { messages, context });
+
 // Back-compat wrappers used by the Experience page.
 export const listPositions = () => kbList("positions");
 export const createPosition = (input: NewPosition) =>

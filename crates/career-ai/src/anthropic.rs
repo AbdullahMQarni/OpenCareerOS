@@ -6,7 +6,27 @@ use serde_json::json;
 pub(crate) struct Client(pub Http);
 impl LlmClient for Client {
     fn complete(&self, r: &ChatRequest) -> Result<ChatResponse, AiError> {
-        let mut b = json!({"model":self.0.cfg.model,"max_tokens":r.max_tokens,"messages":[{"role":"user","content":r.user}]});
+        let mut messages: Vec<serde_json::Value> = Vec::new();
+        for (role, content) in r
+            .history
+            .iter()
+            .map(|t| (t.role, t.content.as_str()))
+            .chain(std::iter::once((Role::User, r.user.as_str())))
+        {
+            // Anthropic requires alternating roles. Preserve consecutive turns as
+            // ordered text blocks instead of rejecting otherwise valid chat input.
+            if let Some(last) = messages.last_mut().filter(|m| m["role"] == json!(role)) {
+                if let Some(previous) = last["content"].as_str() {
+                    last["content"] = json!([{"type":"text","text":previous}]);
+                }
+                if let Some(blocks) = last["content"].as_array_mut() {
+                    blocks.push(json!({"type":"text","text":content}));
+                }
+            } else {
+                messages.push(json!({"role":role,"content":content}));
+            }
+        }
+        let mut b = json!({"model":self.0.cfg.model,"max_tokens":r.max_tokens,"messages":messages});
         let mut system = r.system.clone().unwrap_or_default();
         if r.json {
             if !system.is_empty() {

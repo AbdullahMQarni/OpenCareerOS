@@ -10,6 +10,11 @@ impl LlmClient for Client {
         if let Some(s) = &r.system {
             messages.push(json!({"role":"system","content":s}));
         }
+        messages.extend(
+            r.history
+                .iter()
+                .map(|t| json!({"role":t.role,"content":t.content})),
+        );
         messages.push(json!({"role":"user","content":r.user}));
         let mut b = json!({"model":self.0.cfg.model,"messages":messages,"max_tokens":r.max_tokens});
         if let Some(t) = r.temperature {

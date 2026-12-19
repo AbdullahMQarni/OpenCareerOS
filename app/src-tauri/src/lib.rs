@@ -645,6 +645,8 @@ pub fn run() {
             ai::ai_key_clear,
             ai::ai_models,
             ai::ai_test,
+            ai::ai_context_preview,
+            ai::ai_chat,
             app_info,
             kb_list,
             kb_create,

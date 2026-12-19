@@ -6,7 +6,10 @@ use serde_json::json;
 pub(crate) struct Client(pub Http);
 impl LlmClient for Client {
     fn complete(&self, r: &ChatRequest) -> Result<ChatResponse, AiError> {
-        let mut b = json!({"contents":[{"role":"user","parts":[{"text":r.user}]}],"generationConfig":{"maxOutputTokens":r.max_tokens}});
+        let mut contents: Vec<_> = r.history.iter().map(|t| json!({"role":match t.role { Role::User => "user", Role::Assistant => "model" },"parts":[{"text":t.content}]})).collect();
+        contents.push(json!({"role":"user","parts":[{"text":r.user}]}));
+        let mut b =
+            json!({"contents":contents,"generationConfig":{"maxOutputTokens":r.max_tokens}});
         if let Some(s) = &r.system {
             b["systemInstruction"] = json!({"parts":[{"text":s}]});
         }

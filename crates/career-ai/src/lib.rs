@@ -54,8 +54,21 @@ impl ProviderId {
         }
     }
 }
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq)]
+#[serde(rename_all = "lowercase")]
+pub enum Role {
+    User,
+    Assistant,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq, Eq)]
+pub struct ChatTurn {
+    pub role: Role,
+    pub content: String,
+}
 #[derive(Clone)]
 pub struct ChatRequest {
+    /// Prior turns, before the final `user` message.
+    pub history: Vec<ChatTurn>,
     pub system: Option<String>,
     pub user: String,
     pub max_tokens: u32,
@@ -101,6 +114,22 @@ pub enum AiError {
 }
 pub fn validate_base_url(p: ProviderId, url: &str, has_key: bool) -> Result<(), AiError> {
     http::validate_url(p, url, has_key, false)
+}
+/// Validated host of the effective provider URL, without port, path or credentials.
+pub fn provider_host(cfg: &ClientConfig) -> Result<String, AiError> {
+    let base = cfg
+        .base_url
+        .as_deref()
+        .unwrap_or(cfg.provider.default_base_url());
+    validate_base_url(cfg.provider, base, cfg.api_key.is_some())?;
+    let uri: ureq::http::Uri = base
+        .parse()
+        .map_err(|_| AiError::Config("Invalid provider URL".into()))?;
+    Ok(uri
+        .host()
+        .ok_or_else(|| AiError::Config("Invalid provider URL".into()))?
+        .trim_matches(['[', ']'])
+        .to_ascii_lowercase())
 }
 pub fn build_client(cfg: ClientConfig) -> Result<Box<dyn LlmClient>, AiError> {
     build(cfg, false)

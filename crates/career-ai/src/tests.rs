@@ -13,12 +13,115 @@ fn config(p: ProviderId, base: String) -> ClientConfig {
 }
 fn request(json: bool) -> ChatRequest {
     ChatRequest {
+        history: vec![],
         system: Some("system text".into()),
         user: "user text".into(),
         max_tokens: 17,
         temperature: Some(0.25),
         json,
     }
+}
+fn conversation(p: ProviderId) {
+    let response = match p {
+        ProviderId::Anthropic => json!({"content":[{"type":"text","text":"OK"}]}),
+        ProviderId::Gemini => json!({"candidates":[{"content":{"parts":[{"text":"OK"}]}}]}),
+        _ => json!({"choices":[{"message":{"content":"OK"}}]}),
+    };
+    let mut req = request(false);
+    req.history = vec![
+        ChatTurn {
+            role: Role::User,
+            content: "earlier question".into(),
+        },
+        ChatTurn {
+            role: Role::Assistant,
+            content: "earlier answer".into(),
+        },
+    ];
+    let (result, _, _, _, body) = exchange(p, response, |c| c.complete(&req));
+    assert_eq!(result.unwrap().text, "OK");
+    if p == ProviderId::Gemini {
+        assert_eq!(
+            body["contents"],
+            json!([
+                {"role":"user","parts":[{"text":"earlier question"}]},
+                {"role":"model","parts":[{"text":"earlier answer"}]},
+                {"role":"user","parts":[{"text":"user text"}]}
+            ])
+        );
+    } else {
+        let mut expected = vec![];
+        if p != ProviderId::Anthropic {
+            expected.push(json!({"role":"system","content":"system text"}));
+        }
+        expected.extend([
+            json!({"role":"user","content":"earlier question"}),
+            json!({"role":"assistant","content":"earlier answer"}),
+            json!({"role":"user","content":"user text"}),
+        ]);
+        assert_eq!(body["messages"], json!(expected));
+    }
+    assert_eq!(
+        serde_json::from_value::<ChatTurn>(json!({"role":"assistant","content":"earlier answer"}))
+            .unwrap(),
+        req.history[1]
+    );
+}
+#[test]
+fn openai_history() {
+    conversation(ProviderId::OpenAi);
+}
+#[test]
+fn local_history() {
+    conversation(ProviderId::Local);
+}
+#[test]
+fn custom_history() {
+    conversation(ProviderId::Custom);
+}
+#[test]
+fn anthropic_history() {
+    conversation(ProviderId::Anthropic);
+}
+#[test]
+fn anthropic_consecutive_turns_keep_order_in_alternating_messages() {
+    let mut req = request(false);
+    req.history = vec![
+        ChatTurn {
+            role: Role::User,
+            content: "first".into(),
+        },
+        ChatTurn {
+            role: Role::User,
+            content: "second".into(),
+        },
+        ChatTurn {
+            role: Role::Assistant,
+            content: "answer".into(),
+        },
+        ChatTurn {
+            role: Role::User,
+            content: "follow-up".into(),
+        },
+    ];
+    let (result, _, _, _, body) = exchange(
+        ProviderId::Anthropic,
+        json!({"content":[{"type":"text","text":"OK"}]}),
+        |c| c.complete(&req),
+    );
+    result.unwrap();
+    assert_eq!(
+        body["messages"],
+        json!([
+            {"role":"user","content":[{"type":"text","text":"first"},{"type":"text","text":"second"}]},
+            {"role":"assistant","content":"answer"},
+            {"role":"user","content":[{"type":"text","text":"follow-up"},{"type":"text","text":"user text"}]}
+        ])
+    );
+}
+#[test]
+fn gemini_history() {
+    conversation(ProviderId::Gemini);
 }
 // Only the built-in cloud providers need a test-only bypass for loopback HTTP.
 fn mock_client(p: ProviderId, base: String) -> Box<dyn LlmClient> {

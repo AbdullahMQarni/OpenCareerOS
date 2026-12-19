@@ -2,6 +2,7 @@
 
 pub mod archive;
 mod backup;
+pub mod context;
 mod db;
 mod error;
 mod facts;
