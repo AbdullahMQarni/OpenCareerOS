@@ -73,6 +73,22 @@ The MVP order that the project follows:
 7. Richer knowledge base, more templates, mobile polish.
 8. AI tailoring (BYOK), with every claim tied to an existing fact.
 
+## AI assistant
+
+The Assistant page is an optional, bring-your-own-key agent (OpenAI, Local
+LM Studio/Ollama, or any custom OpenAI-compatible endpoint) that answers from
+your recorded facts and can act through a small registry of tools. Every write
+asks for confirmation, new facts arrive as drafts in the Inbox, CV claims are
+validated against cited facts and reviewed one by one, and every action is
+audited and undoable where possible. Keys stay in the OS keychain on desktop;
+only what you choose (or a tool reads for a turn) is sent to the provider you
+configured.
+
+- User guide: [docs/assistant.md](docs/assistant.md) (English) ·
+  [docs/assistant.ar.md](docs/assistant.ar.md) (العربية)
+- Developer guide: [docs/agent-tools.md](docs/agent-tools.md) — adding tools,
+  playbooks, and skill files
+
 ## Build from source
 
 Install Rust stable (with `rustfmt` and `clippy`) and Node.js 24 or newer.
