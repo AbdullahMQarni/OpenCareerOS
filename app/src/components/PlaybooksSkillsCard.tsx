@@ -26,6 +26,22 @@ const SOURCE_LABEL_KEY: Record<PlaybookInfo["source"], string> = {
   proposed: "settingsPage.playbooks.sourceProposed",
 };
 
+const BUNDLED_LABEL_KEY: Record<string, string> = {
+  apply: "assistantPage.playbooks.apply",
+  "follow-through": "assistantPage.playbooks.followThrough",
+  prepare: "assistantPage.playbooks.prepare",
+  capture: "assistantPage.playbooks.capture",
+};
+
+function bundledLabel(
+  name: string,
+  source: string,
+  t: (key: string) => string,
+): string {
+  const key = source === "bundled" ? BUNDLED_LABEL_KEY[name] : undefined;
+  return key ? t(key) : name;
+}
+
 export function PlaybooksSkillsCard() {
   const { t } = useTranslation();
 
@@ -196,7 +212,7 @@ export function PlaybooksSkillsCard() {
                   >
                     <Group justify="space-between" wrap="wrap" gap="xs" mb={4}>
                       <Text size="sm" fw={600} dir="auto">
-                        {item.name}
+                        {bundledLabel(item.name, item.source, t)}
                       </Text>
                       <Badge size="sm" variant="light">
                         {t(SOURCE_LABEL_KEY[item.source])}
@@ -224,8 +240,9 @@ export function PlaybooksSkillsCard() {
                             size="xs"
                             variant="outline"
                             color="gray"
+                            tt="none"
                           >
-                            {tool}
+                            {t(`agent.${tool}`, { defaultValue: tool })}
                           </Badge>
                         ))}
                       </Group>

@@ -346,7 +346,22 @@
       "sentToHost": "أُرسل إلى {{host}}",
       "dataSharedTitle": "أُرسل إلى المزوّد في هذه الجولة",
       "memoryUpdated": "تم تحديث الذاكرة",
-      "memoryUndone": "أُزيلت عبارة الذاكرة."
+      "memoryUndone": "أُزيلت عبارة الذاكرة.",
+      "fields": {
+        "company": "الشركة",
+        "role": "المسمى",
+        "status": "الحالة",
+        "url": "الرابط",
+        "applied_on": "تاريخ التقديم",
+        "next_action": "الخطوة التالية",
+        "next_action_on": "موعد الخطوة التالية",
+        "notes": "ملاحظات",
+        "name": "الاسم",
+        "title": "العنوان",
+        "text": "النص",
+        "cv_id": "السيرة الذاتية",
+        "application_id": "الطلب"
+      }
     },
     "playbooks": {
       "sectionTitle": "خطط العمل",

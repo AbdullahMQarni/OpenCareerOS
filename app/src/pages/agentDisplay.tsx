@@ -360,7 +360,11 @@ function ChangeTable({
   changes: PendingCall["changes"];
   t: TFunction;
 }) {
-  if (changes.length === 0) return null;
+  // Hide rows that change nothing (e.g. empty optional fields on a create).
+  const rows = changes.filter(
+    (row) => (row.before ?? "") !== (row.after ?? ""),
+  );
+  if (rows.length === 0) return null;
   return (
     <Table
       withTableBorder
@@ -379,9 +383,13 @@ function ChangeTable({
         </Table.Tr>
       </Table.Thead>
       <Table.Tbody>
-        {changes.map((row) => (
+        {rows.map((row) => (
           <Table.Tr key={row.field}>
-            <Table.Td dir="auto">{row.field}</Table.Td>
+            <Table.Td dir="auto">
+              {t(`assistantPage.agent.fields.${row.field}`, {
+                defaultValue: row.field.replace(/_/g, " "),
+              })}
+            </Table.Td>
             <Table.Td dir="auto">{row.before ?? "—"}</Table.Td>
             <Table.Td aria-hidden>→</Table.Td>
             <Table.Td dir="auto">{row.after ?? "—"}</Table.Td>
@@ -551,7 +559,7 @@ export function AgentActionsLog({
               return (
                 <Paper key={action.id} withBorder radius="sm" p="xs">
                   <Text size="xs" c="var(--ocos-text-muted)" dir="ltr">
-                    {action.at}
+                    {formatActionTime(action.at)}
                   </Text>
                   <Text size="sm" fw={600} dir="auto">
                     {label}
@@ -621,4 +629,11 @@ export function ConfirmationLiveAnnouncer({
       {message}
     </Box>
   );
+}
+
+function formatActionTime(at: string): string {
+  const d = new Date(at);
+  return Number.isNaN(d.getTime())
+    ? at
+    : d.toLocaleString(undefined, { dateStyle: "medium", timeStyle: "short" });
 }

@@ -346,7 +346,22 @@
       "sentToHost": "sent to {{host}}",
       "dataSharedTitle": "Sent to the provider this turn",
       "memoryUpdated": "Memory updated",
-      "memoryUndone": "Memory entry removed."
+      "memoryUndone": "Memory entry removed.",
+      "fields": {
+        "company": "Company",
+        "role": "Role",
+        "status": "Status",
+        "url": "Link",
+        "applied_on": "Applied on",
+        "next_action": "Next action",
+        "next_action_on": "Next action date",
+        "notes": "Notes",
+        "name": "Name",
+        "title": "Title",
+        "text": "Text",
+        "cv_id": "CV",
+        "application_id": "Application"
+      }
     },
     "playbooks": {
       "sectionTitle": "Playbooks",

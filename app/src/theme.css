@@ -60,7 +60,7 @@ body {
   color: var(--ocos-text);
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 html[lang="ar"] body {
@@ -311,7 +311,7 @@ html[lang="ar"] * {
   gap: 12px;
   min-width: 0;
   max-width: 100%;
-  overflow-x: hidden;
+  overflow-x: clip;
 }
 
 .ocos-assistant-context-control {
