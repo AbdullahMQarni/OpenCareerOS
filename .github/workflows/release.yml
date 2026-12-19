@@ -12,8 +12,27 @@ permissions:
   contents: write
 
 jobs:
+  # tauri-action cannot create the release itself here (GitHub answers 403
+  # "Resource not accessible by integration"), so create it as a draft with the
+  # CLI and hand its id to the build jobs. The `publish` job releases it.
+  create-release:
+    runs-on: ubuntu-latest
+    outputs:
+      release_id: ${{ steps.draft.outputs.id }}
+    steps:
+      - id: draft
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          id=$(gh api "repos/$GITHUB_REPOSITORY/releases" --paginate --jq ".[]|select(.tag_name==\"$GITHUB_REF_NAME\")|.id" | head -1)
+          if [ -z "$id" ]; then
+            id=$(gh api -X POST "repos/$GITHUB_REPOSITORY/releases" -f tag_name="$GITHUB_REF_NAME" -f name="OpenCareerOS $GITHUB_REF_NAME" -f body="See the commit history for changes." -F draft=true --jq .id)
+          fi
+          echo "id=$id" >> "$GITHUB_OUTPUT"
+
   build:
     name: Build (${{ matrix.platform }})
+    needs: create-release
     strategy:
       fail-fast: false
       matrix:
@@ -58,6 +77,7 @@ jobs:
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         with:
           projectPath: app
+          releaseId: ${{ needs.create-release.outputs.release_id }}
           tagName: v__VERSION__
           releaseName: "OpenCareerOS v__VERSION__"
           releaseBody: "See the commit history for changes."
@@ -66,11 +86,20 @@ jobs:
           includeUpdaterJson: true
           args: ${{ matrix.args }}
 
+  # Windows + Linux are done: make the release public so the updater sees it.
+  publish:
+    needs: [create-release, build]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.create-release.outputs.release_id }}" -F draft=false -F make_latest=true --silent
+
   # macOS is lowest priority (few expected users): it starts only after Windows
-  # and Linux have published, so the updater gets those first.
+  # and Linux have published, and adds its files to the public release.
   build-macos:
     name: Build (${{ matrix.platform }})
-    needs: build
+    needs: [create-release, publish]
     strategy:
       matrix:
         include:
