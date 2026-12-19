@@ -78,8 +78,8 @@ jobs:
         with:
           projectPath: app
           releaseId: ${{ needs.create-release.outputs.release_id }}
-          tagName: v__VERSION__
-          releaseName: "OpenCareerOS v__VERSION__"
+          tagName: ${{ github.ref_name }}
+          releaseName: "OpenCareerOS ${{ github.ref_name }}"
           releaseBody: "See the commit history for changes."
           releaseDraft: false
           prerelease: false
