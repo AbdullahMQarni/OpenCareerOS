@@ -1,5 +1,6 @@
 import { Modal, Stack } from "@mantine/core";
 import type { ReactNode } from "react";
+import { useTranslation } from "react-i18next";
 import { ErrorAlert } from "./ErrorAlert";
 
 export interface FormModalProps {
@@ -21,6 +22,8 @@ export function FormModal({
   closeAriaLabel,
   children,
 }: FormModalProps) {
+  const { t } = useTranslation();
+  const closeLabel = closeAriaLabel ?? t("kb.common.closeModal");
   return (
     <Modal
       opened={opened}
@@ -28,9 +31,7 @@ export function FormModal({
       title={title}
       radius="lg"
       size={size}
-      closeButtonProps={
-        closeAriaLabel ? { "aria-label": closeAriaLabel } : undefined
-      }
+      closeButtonProps={{ "aria-label": closeLabel }}
       styles={{
         content: { backgroundColor: "var(--ocos-paper)" },
         header: { backgroundColor: "var(--ocos-paper)" },

@@ -1,4 +1,5 @@
 import { Alert, Button, Group, Modal, Stack, Text } from "@mantine/core";
+import { useTranslation } from "react-i18next";
 
 export interface ConfirmModalProps {
   opened: boolean;
@@ -25,6 +26,8 @@ export function ConfirmModal({
   onConfirm,
   onClose,
 }: ConfirmModalProps) {
+  const { t } = useTranslation();
+  const closeLabel = closeAriaLabel ?? t("kb.common.closeModal");
   return (
     <Modal
       opened={opened}
@@ -32,9 +35,7 @@ export function ConfirmModal({
       title={title}
       radius="lg"
       size="sm"
-      closeButtonProps={
-        closeAriaLabel ? { "aria-label": closeAriaLabel } : undefined
-      }
+      closeButtonProps={{ "aria-label": closeLabel }}
       styles={{
         content: { backgroundColor: "var(--ocos-paper)" },
         header: { backgroundColor: "var(--ocos-paper)" },
