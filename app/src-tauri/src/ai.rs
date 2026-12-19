@@ -373,7 +373,8 @@ fn test_client(
             history: vec![],
             system: None,
             user: "Reply with OK".into(),
-            max_tokens: 8,
+            // Reasoning models think before answering; a tiny budget comes back empty.
+            max_tokens: 512,
             temperature: None,
             json: false,
         })
@@ -384,6 +385,17 @@ fn test_client(
             latency_ms: start.elapsed().as_millis() as u64,
             model: r.model,
             message: None,
+        },
+        // The endpoint answered; only the text was empty (budget spent thinking). That is a
+        // working connection, so report it as such with a hint instead of a failure.
+        Err(AiError::Parse(m)) if m.contains("empty answer") => AiTestResult {
+            ok: true,
+            latency_ms: start.elapsed().as_millis() as u64,
+            model,
+            message: Some(
+                "Connected. This model reasons before answering, so very short replies can come back empty."
+                    .into(),
+            ),
         },
         Err(e) => AiTestResult::failure(model, e.to_string(), start),
     }
@@ -796,7 +808,7 @@ mod tests {
         fn complete(&self, req: &ChatRequest) -> Result<career_ai::ChatResponse, AiError> {
             assert_eq!(req.user, "Reply with OK");
             assert!(req.system.is_none());
-            assert_eq!(req.max_tokens, 8);
+            assert_eq!(req.max_tokens, 512);
             assert!(!req.json);
             Ok(career_ai::ChatResponse {
                 text: "OK".into(),

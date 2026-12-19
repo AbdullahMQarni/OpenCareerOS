@@ -177,7 +177,7 @@ impl Client {
                 description: "Check tool support".into(),
                 input_schema: json!({"type":"object","properties":{},"additionalProperties":false}),
             }],
-            &ToolOptions { max_tokens: 32, ..Default::default() },
+            &ToolOptions { max_tokens: 512, ..Default::default() },
             true,
         ) {
             Ok(turn) => turn.content.iter().any(|c|matches!(c, ToolContent::Call(call) if call.name == "capability_check" && call.arguments.is_object())),
