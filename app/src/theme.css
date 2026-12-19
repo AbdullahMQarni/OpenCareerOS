@@ -37,7 +37,14 @@
     "Noto Kufi Arabic", "IBM Plex Sans Arabic", sans-serif;
   --ocos-font-ar-body: "IBM Plex Sans Arabic", "IBM Plex Sans", sans-serif;
   --ocos-font-en: "IBM Plex Sans", "IBM Plex Sans Arabic", sans-serif;
+
+  --ocos-layout-gap: 20px;
+  --ocos-main-padding-inline: 16px;
+  --ocos-main-padding-block: 16px;
+  --ocos-bottom-bar-offset: 88px;
 }
+
+/* Layout breakpoint widths: see app/src/layout/breakpoints.ts (768 / 1100 / 1600) */
 
 *,
 *::before,
@@ -53,6 +60,7 @@ body {
   color: var(--ocos-text);
   font-size: 15px;
   -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
 }
 
 html[lang="ar"] body {
@@ -80,7 +88,7 @@ html[lang="ar"] * {
 }
 
 .ocos-app-shell {
-  min-height: 100vh;
+  min-height: 100dvh;
   display: flex;
   background-color: var(--ocos-cream);
 }
@@ -96,44 +104,261 @@ html[lang="ar"] * {
   justify-content: space-between;
   position: sticky;
   top: 0;
-  height: 100vh;
+  height: 100dvh;
+}
+
+.ocos-sidebar--rail {
+  width: 72px;
+  padding: 20px 8px 16px;
+  align-items: center;
+}
+
+.ocos-sidebar-mark {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  font-family: var(--mantine-font-family-headings);
+  font-size: 18px;
+  font-weight: 900;
+  color: var(--ocos-on-ink);
+  margin-block-end: 8px;
 }
 
 .ocos-main {
   flex: 1;
   min-width: 0;
-  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  padding: var(--ocos-main-padding-block) var(--ocos-main-padding-inline);
+  padding-block-end: var(--ocos-main-padding-block);
 }
 
 .ocos-main-inner {
-  max-width: 1040px;
+  flex: 1;
+  width: 100%;
+  max-width: min(100%, 1680px);
   margin-inline: auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ocos-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ocos-layout-gap);
+}
+
+.ocos-page--fill {
+  flex: 1;
+  min-height: 0;
+}
+
+.ocos-grid {
+  display: grid;
+  gap: var(--ocos-layout-gap);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 340px), 1fr));
+}
+
+.ocos-grid-2 {
+  display: grid;
+  gap: var(--ocos-layout-gap);
+  grid-template-columns: 1fr;
+}
+
+.ocos-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--ocos-layout-gap);
+}
+
+.ocos-split__main,
+.ocos-split__side {
+  min-width: 0;
+}
+
+.ocos-readable-fields {
+  max-width: 45rem;
+}
+
+.ocos-form-readable {
+  max-width: 47.5rem;
 }
 
 .ocos-hero {
   background-color: var(--ocos-ink);
   color: var(--ocos-on-ink);
   border-radius: var(--ocos-radius-hero);
-  padding: 30px 36px;
+  padding: 24px 20px;
 }
 
-@media (max-width: 767px) {
-  .ocos-app-shell {
-    flex-direction: column;
-  }
+.ocos-hero--compact {
+  padding: 20px 18px;
+}
 
-  .ocos-main {
-    padding: 0 16px 96px;
-  }
+.ocos-hero-greeting {
+  font-size: 14px;
+  color: var(--ocos-on-ink-muted);
+  line-height: 1.5;
+}
 
-  .ocos-hero {
-    margin-inline: -16px;
-    border-start-start-radius: 0;
-    border-start-end-radius: 0;
-    border-end-start-radius: var(--ocos-radius-hero);
-    border-end-end-radius: var(--ocos-radius-hero);
-    padding: 24px 20px;
-  }
+.ocos-hero-title {
+  font-weight: 900;
+  color: var(--ocos-on-ink);
+  font-size: 38px;
+  line-height: 1.3;
+}
+
+.ocos-hero-headline-wrap {
+  flex: 1 1 280px;
+  min-width: 0;
+}
+
+.ocos-stat-card {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  border-radius: var(--ocos-radius-card);
+  padding: 16px 18px;
+}
+
+.ocos-stat-card-label {
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+
+.ocos-stat-card-value {
+  font-family: var(--mantine-font-family-headings);
+  font-size: 26px;
+  font-weight: 900;
+  line-height: 1.2;
+}
+
+.ocos-record-card {
+  background-color: var(--ocos-paper);
+  border-radius: var(--ocos-radius-card);
+  padding: 16px 18px;
+  display: grid;
+  grid-template-columns: 74px 1fr;
+  gap: 12px;
+  align-items: start;
+}
+
+.ocos-record-card-title {
+  font-size: 17px;
+  line-height: 1.4;
+  color: var(--ocos-text);
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.ocos-chat-bubble {
+  max-width: min(85%, 900px);
+  padding: 10px 14px;
+  border-radius: var(--ocos-radius-input);
+}
+
+.ocos-chat-bubble--user {
+  background-color: var(--ocos-saffron-tint);
+  color: var(--ocos-saffron-tint-text);
+}
+
+.ocos-chat-bubble--assistant {
+  background-color: var(--ocos-sand);
+  color: var(--ocos-text);
+  max-width: min(100%, 900px);
+}
+
+.ocos-assistant-panel {
+  background-color: var(--ocos-paper);
+  border-radius: var(--ocos-radius-card);
+  padding: 20px 22px;
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.ocos-assistant-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1;
+  min-height: 0;
+}
+
+.ocos-assistant-chat {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-height: 0;
+  flex: 1;
+}
+
+.ocos-assistant-log {
+  flex: 1;
+  min-height: 12rem;
+  overflow-y: auto;
+  padding: 4px 2px;
+}
+
+.ocos-assistant-tools {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+  max-width: 100%;
+  overflow-x: hidden;
+}
+
+.ocos-assistant-context-control {
+  width: 100%;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.ocos-assistant-preview-btn {
+  align-self: flex-start;
+  min-width: 0;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+}
+
+.ocos-assistant-prompt-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  width: 100%;
+  min-width: 0;
+}
+
+.ocos-assistant-prompt-chip {
+  flex: 0 1 auto;
+  max-width: 100%;
+  white-space: normal;
+  height: auto;
+  line-height: 1.35;
+  text-align: start;
+}
+
+.ocos-assistant-prompt-chip .mantine-Button-label {
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.ocos-assistant-context-control .mantine-SegmentedControl-label {
+  white-space: normal;
+  line-height: 1.25;
+}
+
+.ocos-assistant-composer {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
 }
 
 .ocos-bottom-bar {
@@ -145,11 +370,65 @@ html[lang="ar"] * {
   box-shadow: 0 -1px 0 var(--ocos-sand);
   border-start-start-radius: var(--ocos-radius-tabbar);
   border-start-end-radius: var(--ocos-radius-tabbar);
-  padding: 8px 12px;
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 6px;
+  padding: 8px 0;
+  padding-block-end: calc(8px + env(safe-area-inset-bottom, 0px));
   z-index: 100;
+}
+
+.ocos-bottom-bar-fade {
+  mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to right,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
+}
+
+[dir="rtl"] .ocos-bottom-bar-fade {
+  mask-image: linear-gradient(
+    to left,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
+  -webkit-mask-image: linear-gradient(
+    to left,
+    transparent 0,
+    #000 20px,
+    #000 calc(100% - 20px),
+    transparent 100%
+  );
+}
+
+.ocos-bottom-bar-scroll {
+  display: flex;
+  gap: 6px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  scroll-snap-type: x proximity;
+  scroll-behavior: smooth;
+  padding-inline: 12px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocos-bottom-bar-scroll {
+    scroll-behavior: auto;
+  }
+}
+
+.ocos-bottom-bar-scroll::-webkit-scrollbar {
+  display: none;
 }
 
 .ocos-nav-btn {
@@ -167,9 +446,18 @@ html[lang="ar"] * {
   font-size: 14px;
   font-weight: 500;
   text-align: start;
+  position: relative;
   transition:
     background-color 120ms ease,
     color 120ms ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ocos-nav-btn,
+  .ocos-tab-btn,
+  .ocos-segmented-btn {
+    transition: none;
+  }
 }
 
 .ocos-nav-btn:hover {
@@ -194,13 +482,14 @@ html[lang="ar"] .ocos-nav-btn[aria-current="page"] {
   justify-content: center;
   gap: 3px;
   min-height: 48px;
+  min-width: 44px;
   padding: 6px 8px;
   border: 0;
   border-radius: var(--ocos-radius-pill);
   background: transparent;
   color: var(--ocos-text-muted);
   cursor: pointer;
-  font-size: 12px;
+  font-size: 11px;
   font-weight: 500;
   transition:
     background-color 120ms ease,
@@ -211,6 +500,34 @@ html[lang="ar"] .ocos-nav-btn[aria-current="page"] {
   background-color: var(--ocos-ink);
   color: var(--ocos-on-ink);
   font-weight: 600;
+  min-width: 56px;
+  padding-inline: 10px;
+}
+
+.ocos-bottom-bar-scroll .ocos-tab-btn {
+  flex: 0 0 auto;
+  scroll-snap-align: center;
+  min-width: 44px;
+  max-width: none;
+}
+
+.ocos-tab-btn-label--hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ocos-tab-btn[aria-current="page"] .ocos-tab-btn-label {
+  white-space: normal;
+  line-height: 1.2;
+  max-width: 7.5rem;
+  text-align: center;
 }
 
 .ocos-segmented {
@@ -242,6 +559,46 @@ html[lang="ar"] .ocos-nav-btn[aria-current="page"] {
   color: var(--ocos-ink);
 }
 
+.ocos-sidebar--rail .ocos-sidebar-wordmark {
+  display: none;
+}
+
+.ocos-sidebar--rail .ocos-sidebar-mark {
+  display: flex;
+}
+
+.ocos-sidebar--rail .ocos-nav-btn {
+  justify-content: center;
+  padding-inline: 8px;
+  gap: 0;
+}
+
+.ocos-sidebar--rail .ocos-nav-btn-label {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+.ocos-sidebar--rail .ocos-segmented {
+  grid-template-columns: 1fr;
+}
+
+.ocos-sidebar--rail .ocos-segmented-btn {
+  min-height: 32px;
+  padding: 4px 6px;
+  font-size: 11px;
+}
+
+.ocos-sidebar--rail .ocos-sidebar-footer-note {
+  display: none;
+}
+
 .ocos-btn-destructive {
   background-color: transparent;
   color: var(--ocos-danger);
@@ -250,4 +607,141 @@ html[lang="ar"] .ocos-nav-btn[aria-current="page"] {
 
 .ocos-btn-destructive:hover {
   background-color: var(--ocos-coral-tint);
+}
+
+@media (min-width: 768px) {
+  :root {
+    --ocos-main-padding-inline: 24px;
+    --ocos-main-padding-block: 24px;
+    --ocos-layout-gap: 24px;
+  }
+
+  .ocos-main {
+    padding-block-end: var(--ocos-main-padding-block);
+  }
+
+  .ocos-hero {
+    padding: 28px 32px;
+  }
+
+  .ocos-hero-title {
+    font-size: 48px;
+    line-height: 1.25;
+  }
+
+  .ocos-stat-card {
+    padding: 20px 22px;
+  }
+
+  .ocos-stat-card-value {
+    font-size: 30px;
+  }
+
+  .ocos-record-card {
+    padding: 20px 22px;
+  }
+
+  .ocos-record-card-title {
+    font-size: 19px;
+  }
+}
+
+@media (min-width: 1100px) {
+  :root {
+    --ocos-main-padding-inline: 32px;
+    --ocos-main-padding-block: 28px;
+    --ocos-layout-gap: 24px;
+  }
+
+  .ocos-grid-2 {
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+
+  .ocos-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    gap: var(--ocos-layout-gap);
+    align-items: start;
+  }
+
+  .ocos-hero-title {
+    font-size: 56px;
+    line-height: 1.22;
+  }
+
+  .ocos-assistant-layout {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(300px, 380px);
+    grid-template-rows: minmax(0, 1fr) auto;
+    gap: 16px 24px;
+    flex: 1;
+    min-height: 0;
+  }
+
+  .ocos-assistant-chat {
+    grid-column: 1;
+    grid-row: 1;
+    min-height: 0;
+  }
+
+  .ocos-assistant-tools {
+    grid-column: 2;
+    grid-row: 1 / span 2;
+    max-height: 100%;
+    overflow-y: auto;
+    overflow-x: hidden;
+    min-width: 0;
+  }
+
+  .ocos-assistant-composer {
+    grid-column: 1;
+    grid-row: 2;
+  }
+
+  .ocos-assistant-log {
+    min-height: 0;
+  }
+
+  .ocos-stat-card-value {
+    font-size: 34px;
+  }
+}
+
+@media (min-width: 1600px) {
+  :root {
+    --ocos-main-padding-inline: 40px;
+    --ocos-main-padding-block: 32px;
+    --ocos-layout-gap: 28px;
+  }
+
+  .ocos-hero-title {
+    font-size: 60px;
+    line-height: 1.2;
+  }
+
+  .ocos-hero-headline-wrap {
+    max-width: 56rem;
+  }
+}
+
+@media (max-width: 767px) {
+  .ocos-app-shell {
+    flex-direction: column;
+  }
+
+  .ocos-main {
+    padding-block-end: calc(
+      var(--ocos-bottom-bar-offset) +
+      env(safe-area-inset-bottom, 0px)
+    );
+  }
+
+  .ocos-hero {
+    margin-inline: calc(-1 * var(--ocos-main-padding-inline));
+    border-start-start-radius: 0;
+    border-start-end-radius: 0;
+    border-end-start-radius: var(--ocos-radius-hero);
+    border-end-end-radius: var(--ocos-radius-hero);
+  }
 }

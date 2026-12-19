@@ -203,85 +203,96 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
         </Alert>
       )}
 
-      <Box
-        style={{
-          backgroundColor: "var(--ocos-paper)",
-          borderRadius: "var(--ocos-radius-card)",
-          padding: "20px 22px",
-        }}
-      >
-        <Stack gap="md">
-          <Title order={2} style={{ fontSize: "24px" }}>
-            {t("settingsPage.backupTitle")}
-          </Title>
-          <Group gap="sm" wrap="wrap">
-            <Button loading={busy} onClick={() => void handleArchiveExport()}>
-              {t("settingsPage.archiveExport")}
-            </Button>
-            <Button
-              variant="outline"
-              loading={busy}
-              color="red"
-              onClick={() => setArchiveImportOpen(true)}
-            >
-              {t("settingsPage.archiveImport")}
-            </Button>
-          </Group>
-          <Group gap="sm" wrap="wrap">
-            <Button
-              variant="subtle"
-              loading={busy}
-              onClick={() => void handleExport()}
-            >
-              {t("settingsPage.backupExport")}
-            </Button>
-            <Button
-              variant="subtle"
-              loading={busy}
-              color="red"
-              onClick={() => setImportOpen(true)}
-            >
-              {t("settingsPage.backupImport")}
-            </Button>
-          </Group>
+      <div className="ocos-grid-2">
+        <Stack gap="xl">
+          <Box
+            style={{
+              backgroundColor: "var(--ocos-paper)",
+              borderRadius: "var(--ocos-radius-card)",
+              padding: "20px 22px",
+            }}
+          >
+            <Stack gap="md" className="ocos-readable-fields">
+              <Title order={2} style={{ fontSize: "24px" }}>
+                {t("settingsPage.backupTitle")}
+              </Title>
+              <Group gap="sm" wrap="wrap">
+                <Button
+                  loading={busy}
+                  onClick={() => void handleArchiveExport()}
+                >
+                  {t("settingsPage.archiveExport")}
+                </Button>
+                <Button
+                  variant="outline"
+                  loading={busy}
+                  color="red"
+                  onClick={() => setArchiveImportOpen(true)}
+                >
+                  {t("settingsPage.archiveImport")}
+                </Button>
+              </Group>
+              <Group gap="sm" wrap="wrap">
+                <Button
+                  variant="subtle"
+                  loading={busy}
+                  onClick={() => void handleExport()}
+                >
+                  {t("settingsPage.backupExport")}
+                </Button>
+                <Button
+                  variant="subtle"
+                  loading={busy}
+                  color="red"
+                  onClick={() => setImportOpen(true)}
+                >
+                  {t("settingsPage.backupImport")}
+                </Button>
+              </Group>
+            </Stack>
+          </Box>
+
+          <UpdateCard />
+
+          <Box
+            style={{
+              backgroundColor: "var(--ocos-paper)",
+              borderRadius: "var(--ocos-radius-card)",
+              padding: "20px 22px",
+            }}
+          >
+            <Stack gap="sm" className="ocos-readable-fields">
+              <Title order={2} style={{ fontSize: "24px" }}>
+                {t("settingsPage.appInfoTitle")}
+              </Title>
+              {loading ? (
+                <Text c="var(--ocos-text-muted)">
+                  {t("settingsPage.loading")}
+                </Text>
+              ) : (
+                info && (
+                  <>
+                    <Text size="sm">
+                      {t("version", { version: info.version })}
+                    </Text>
+                    <Text size="sm">
+                      {t("schemaVersion", { version: info.schema_version })}
+                    </Text>
+                    <Text size="sm" style={{ overflowWrap: "anywhere" }}>
+                      {t("databasePath", { path: info.db_path })}
+                    </Text>
+                    <Text size="sm" c="var(--ocos-text-muted)">
+                      {t("settingsPage.privacyNote")}
+                    </Text>
+                  </>
+                )
+              )}
+            </Stack>
+          </Box>
         </Stack>
-      </Box>
 
-      <AiCard />
-
-      <UpdateCard />
-
-      <Box
-        style={{
-          backgroundColor: "var(--ocos-paper)",
-          borderRadius: "var(--ocos-radius-card)",
-          padding: "20px 22px",
-        }}
-      >
-        <Stack gap="sm">
-          <Title order={2} style={{ fontSize: "24px" }}>
-            {t("settingsPage.appInfoTitle")}
-          </Title>
-          {loading ? (
-            <Text c="var(--ocos-text-muted)">{t("settingsPage.loading")}</Text>
-          ) : (
-            info && (
-              <>
-                <Text size="sm">{t("version", { version: info.version })}</Text>
-                <Text size="sm">
-                  {t("schemaVersion", { version: info.schema_version })}
-                </Text>
-                <Text size="sm" style={{ overflowWrap: "anywhere" }}>
-                  {t("databasePath", { path: info.db_path })}
-                </Text>
-                <Text size="sm" c="var(--ocos-text-muted)">
-                  {t("settingsPage.privacyNote")}
-                </Text>
-              </>
-            )
-          )}
-        </Stack>
-      </Box>
+        <AiCard />
+      </div>
 
       {importReport && (
         <Text size="sm" c="var(--ocos-text-muted)">

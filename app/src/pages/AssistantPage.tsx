@@ -62,12 +62,6 @@ const modalSurface = {
   },
 } as const;
 
-const paperCard = {
-  backgroundColor: "var(--ocos-paper)",
-  borderRadius: "var(--ocos-radius-card)",
-  padding: "20px 22px",
-} as const;
-
 const SUGGESTED_PROMPT_KEYS = [
   "assistantPage.promptSummarize",
   "assistantPage.promptBullets",
@@ -303,207 +297,209 @@ export function AssistantPage({
     );
   }
 
+  const contextTools = (
+    <Stack gap="xs" className="ocos-assistant-tools">
+      <Text size="sm" fw={600}>
+        {t("assistantPage.contextLabel")}
+      </Text>
+      <SegmentedControl
+        className="ocos-assistant-context-control"
+        value={contextMode}
+        onChange={(value) => setContextMode(value as ContextMode)}
+        data={[
+          { value: "none", label: t("assistantPage.contextNone") },
+          { value: "profile", label: t("assistantPage.contextProfile") },
+          { value: "all", label: t("assistantPage.contextAll") },
+        ]}
+        disabled={busy}
+        fullWidth
+      />
+      <Button
+        type="button"
+        className="ocos-assistant-preview-btn"
+        variant="default"
+        size="xs"
+        onClick={() => void openPreview()}
+        disabled={busy}
+      >
+        {t("assistantPage.previewButton")}
+      </Button>
+      {contextMode !== "none" && (
+        <Text size="xs" c="var(--ocos-text-muted)" dir="auto">
+          {t("assistantPage.contextNotice", { host: disclosureHost })}
+        </Text>
+      )}
+      {messages.length === 0 && !busy && (
+        <Stack gap="sm" align="flex-start" mt="xs">
+          <Text size="sm" c="var(--ocos-text-muted)">
+            {t("assistantPage.emptyHint")}
+          </Text>
+          <div className="ocos-assistant-prompt-chips">
+            {SUGGESTED_PROMPT_KEYS.map((key) => (
+              <Button
+                key={key}
+                type="button"
+                className="ocos-assistant-prompt-chip"
+                variant="light"
+                size="xs"
+                radius="xl"
+                onClick={() => {
+                  setComposer(t(key));
+                  composerRef.current?.focus();
+                }}
+              >
+                {t(key)}
+              </Button>
+            ))}
+          </div>
+        </Stack>
+      )}
+      <Text size="xs" c="var(--ocos-text-muted)">
+        {t("assistantPage.truthReminder")}
+      </Text>
+    </Stack>
+  );
+
   return (
-    <Stack gap="xl">
+    <Stack gap="xl" className="ocos-page ocos-page--fill">
       <Hero
         greetingLine={greetingLine}
         headline={t("assistantPage.headline")}
         topSlot={topSlot}
+        compact
       />
 
-      <Box style={paperCard}>
-        <Stack gap="md">
-          <Group justify="space-between" align="center" wrap="wrap">
-            <Title order={2} style={{ fontSize: "22px" }}>
-              {t("assistantPage.conversationTitle")}
-            </Title>
-            <Button
-              type="button"
-              variant="outline"
-              size="sm"
-              onClick={requestNewChat}
-              disabled={busy}
-            >
-              {t("assistantPage.newChat")}
-            </Button>
-          </Group>
-
-          <Box
-            role="log"
-            aria-live="polite"
-            aria-relevant="additions"
-            style={{
-              maxHeight: "min(52vh, 480px)",
-              overflowY: "auto",
-              padding: "4px 2px",
-            }}
-          >
-            <Stack gap="sm">
-              {messages.length === 0 && !busy && (
-                <Stack gap="sm" align="flex-start">
-                  <Text size="sm" c="var(--ocos-text-muted)">
-                    {t("assistantPage.emptyHint")}
-                  </Text>
-                  <Group gap="xs">
-                    {SUGGESTED_PROMPT_KEYS.map((key) => (
-                      <Button
-                        key={key}
-                        type="button"
-                        variant="light"
-                        size="xs"
-                        radius="xl"
-                        onClick={() => {
-                          setComposer(t(key));
-                          composerRef.current?.focus();
-                        }}
-                      >
-                        {t(key)}
-                      </Button>
-                    ))}
-                  </Group>
-                </Stack>
-              )}
-
-              {messages.map((message) => {
-                const isUser = message.role === "user";
-                return (
-                  <Group
-                    key={message.id}
-                    justify={isUser ? "flex-end" : "flex-start"}
-                    align="flex-start"
-                    wrap="nowrap"
-                  >
-                    <Box
-                      style={{
-                        maxWidth: "min(100%, 42rem)",
-                        padding: "10px 14px",
-                        borderRadius: "var(--ocos-radius-input)",
-                        backgroundColor: isUser
-                          ? "var(--ocos-saffron-tint)"
-                          : "var(--ocos-sand)",
-                        color: isUser
-                          ? "var(--ocos-saffron-tint-text)"
-                          : "var(--ocos-text)",
-                      }}
-                    >
-                      {isUser ? (
-                        <Text
-                          component="div"
-                          size="sm"
-                          dir="auto"
-                          style={{
-                            whiteSpace: "pre-wrap",
-                            overflowWrap: "anywhere",
-                          }}
-                        >
-                          {message.content}
-                        </Text>
-                      ) : (
-                        <RichMessage
-                          text={message.content}
-                          onNavigate={onNavigate}
-                        />
-                      )}
-                      {!isUser && (
-                        <Group justify="flex-end" mt={6}>
-                          <Button
-                            type="button"
-                            variant="subtle"
-                            size="compact-xs"
-                            onClick={() =>
-                              void copyAssistantMessage(message.content)
-                            }
-                          >
-                            {t("assistantPage.copy")}
-                          </Button>
-                        </Group>
-                      )}
-                    </Box>
-                  </Group>
-                );
-              })}
-
-              {busy && (
-                <Group gap="sm" role="status">
-                  <Loader size="sm" />
-                  <Text size="sm" c="var(--ocos-text-muted)">
-                    {t("assistantPage.thinking")}
-                  </Text>
-                </Group>
-              )}
-              <div ref={logEndRef} />
-            </Stack>
-          </Box>
-
-          {chatError && (
-            <Alert
-              color="red"
-              variant="light"
-              role="alert"
-              styles={{
-                root: {
-                  backgroundColor: "var(--ocos-coral-tint)",
-                  color: "var(--ocos-coral-tint-text)",
-                },
-              }}
-            >
-              <Group
-                justify="space-between"
-                align="center"
-                wrap="wrap"
-                gap="sm"
+      <Box className="ocos-assistant-panel">
+        <div className="ocos-assistant-layout">
+          <div className="ocos-assistant-chat">
+            <Group justify="space-between" align="center" wrap="wrap">
+              <Title order={2} style={{ fontSize: "22px" }}>
+                {t("assistantPage.conversationTitle")}
+              </Title>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                onClick={requestNewChat}
+                disabled={busy}
               >
-                <Text size="sm" style={{ flex: 1 }}>
-                  {chatError}
-                </Text>
-                {messages.length > 0 &&
-                  messages[messages.length - 1]?.role === "user" && (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      size="xs"
-                      onClick={handleRetry}
-                      disabled={busy}
-                    >
-                      {t("assistantPage.retry")}
-                    </Button>
-                  )}
-              </Group>
-            </Alert>
-          )}
+                {t("assistantPage.newChat")}
+              </Button>
+            </Group>
 
-          <Stack gap="xs">
-            <Text size="sm" fw={600}>
-              {t("assistantPage.contextLabel")}
-            </Text>
-            <SegmentedControl
-              value={contextMode}
-              onChange={(value) => setContextMode(value as ContextMode)}
-              data={[
-                { value: "none", label: t("assistantPage.contextNone") },
-                { value: "profile", label: t("assistantPage.contextProfile") },
-                { value: "all", label: t("assistantPage.contextAll") },
-              ]}
-              disabled={busy}
-            />
-            <Button
-              type="button"
-              variant="default"
-              size="xs"
-              w="fit-content"
-              onClick={() => void openPreview()}
-              disabled={busy}
+            <Box
+              role="log"
+              aria-live="polite"
+              aria-relevant="additions"
+              className="ocos-assistant-log"
             >
-              {t("assistantPage.previewButton")}
-            </Button>
-            {contextMode !== "none" && (
-              <Text size="xs" c="var(--ocos-text-muted)" dir="auto">
-                {t("assistantPage.contextNotice", { host: disclosureHost })}
-              </Text>
-            )}
-          </Stack>
+              <Stack gap="sm">
+                {messages.map((message) => {
+                  const isUser = message.role === "user";
+                  return (
+                    <Group
+                      key={message.id}
+                      justify={isUser ? "flex-end" : "flex-start"}
+                      align="flex-start"
+                      wrap="nowrap"
+                    >
+                      <Box
+                        className={
+                          isUser
+                            ? "ocos-chat-bubble ocos-chat-bubble--user"
+                            : "ocos-chat-bubble ocos-chat-bubble--assistant"
+                        }
+                      >
+                        {isUser ? (
+                          <Text
+                            component="div"
+                            size="sm"
+                            dir="auto"
+                            style={{
+                              whiteSpace: "pre-wrap",
+                              overflowWrap: "anywhere",
+                            }}
+                          >
+                            {message.content}
+                          </Text>
+                        ) : (
+                          <RichMessage
+                            text={message.content}
+                            onNavigate={onNavigate}
+                          />
+                        )}
+                        {!isUser && (
+                          <Group justify="flex-end" mt={6}>
+                            <Button
+                              type="button"
+                              variant="subtle"
+                              size="compact-xs"
+                              onClick={() =>
+                                void copyAssistantMessage(message.content)
+                              }
+                            >
+                              {t("assistantPage.copy")}
+                            </Button>
+                          </Group>
+                        )}
+                      </Box>
+                    </Group>
+                  );
+                })}
 
-          <Stack gap={4}>
+                {busy && (
+                  <Group gap="sm" role="status">
+                    <Loader size="sm" />
+                    <Text size="sm" c="var(--ocos-text-muted)">
+                      {t("assistantPage.thinking")}
+                    </Text>
+                  </Group>
+                )}
+                <div ref={logEndRef} />
+              </Stack>
+            </Box>
+
+            {chatError && (
+              <Alert
+                color="red"
+                variant="light"
+                role="alert"
+                styles={{
+                  root: {
+                    backgroundColor: "var(--ocos-coral-tint)",
+                    color: "var(--ocos-coral-tint-text)",
+                  },
+                }}
+              >
+                <Group
+                  justify="space-between"
+                  align="center"
+                  wrap="wrap"
+                  gap="sm"
+                >
+                  <Text size="sm" style={{ flex: 1 }}>
+                    {chatError}
+                  </Text>
+                  {messages.length > 0 &&
+                    messages[messages.length - 1]?.role === "user" && (
+                      <Button
+                        type="button"
+                        variant="outline"
+                        size="xs"
+                        onClick={handleRetry}
+                        disabled={busy}
+                      >
+                        {t("assistantPage.retry")}
+                      </Button>
+                    )}
+                </Group>
+              </Alert>
+            )}
+          </div>
+
+          {contextTools}
+
+          <div className="ocos-assistant-composer">
             <Textarea
               ref={composerRef}
               label={t("assistantPage.composerLabel")}
@@ -537,12 +533,8 @@ export function AssistantPage({
                 {t("assistantPage.send")}
               </Button>
             </Group>
-          </Stack>
-
-          <Text size="xs" c="var(--ocos-text-muted)">
-            {t("assistantPage.truthReminder")}
-          </Text>
-        </Stack>
+          </div>
+        </div>
       </Box>
 
       <Modal

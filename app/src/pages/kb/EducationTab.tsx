@@ -171,7 +171,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
           onAction={openAdd}
         />
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+        <div className="ocos-grid">
           {items.map((item) => {
             const startFormatted = formatYearMonth(item.start_date, language);
             const endFormatted = item.end_date
@@ -208,7 +208,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
               />
             );
           })}
-        </SimpleGrid>
+        </div>
       )}
 
       <FormModal

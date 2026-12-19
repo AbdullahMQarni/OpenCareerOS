@@ -2,7 +2,6 @@ import {
   Box,
   Button,
   Group,
-  SimpleGrid,
   Stack,
   Text,
   Textarea,
@@ -11,7 +10,6 @@ import {
   useDirection,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useMediaQuery } from "@mantine/hooks";
 import { useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -46,6 +44,7 @@ import {
   normalizeOptional,
 } from "./kb";
 import { type Language, languageDirection, resolveLanguage } from "./language";
+import { useBreakpoint } from "./layout/breakpoints";
 import { ApplicationsPage } from "./pages/ApplicationsPage";
 import { AssistantPage } from "./pages/AssistantPage";
 import { CvsPage } from "./pages/CvsPage";
@@ -56,7 +55,7 @@ import { SettingsPage } from "./pages/SettingsPage";
 export default function App() {
   const { t, i18n } = useTranslation();
   const { setDirection } = useDirection();
-  const isDesktop = useMediaQuery("(min-width: 768px)", true);
+  const isCompact = useBreakpoint() === "compact";
   const language = resolveLanguage(i18n.language);
 
   const [activePage, setActivePage] = useState<PageId>("home");
@@ -179,7 +178,7 @@ export default function App() {
     skillsCount,
   });
 
-  const mobileTopBar = !isDesktop ? (
+  const mobileTopBar = isCompact ? (
     <Group justify="space-between" align="center" mb="xs">
       <Group gap={0}>
         <Text
@@ -254,7 +253,7 @@ export default function App() {
     switch (activePage) {
       case "home":
         return (
-          <Stack gap="xl">
+          <Stack gap="xl" className="ocos-page">
             <Hero
               greetingLine={greetingLine}
               headline={t("home.headline")}
@@ -265,7 +264,7 @@ export default function App() {
               }}
               topSlot={mobileTopBar}
             />
-            <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+            <div className="ocos-grid">
               <StatCard
                 variant="saffron"
                 label={t("stats.positions")}
@@ -282,7 +281,7 @@ export default function App() {
                 value={formatPercent(completeness, language)}
                 progress={completeness}
               />
-            </SimpleGrid>
+            </div>
             <Stack gap="md" aria-live="polite">
               <Title order={2}>{t("home.recentExperience")}</Title>
               {loadError && (
@@ -305,9 +304,9 @@ export default function App() {
                   }}
                 />
               ) : (
-                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+                <div className="ocos-grid">
                   {positions.slice(0, 4).map(renderPositionCard)}
-                </SimpleGrid>
+                </div>
               )}
             </Stack>
           </Stack>
@@ -395,7 +394,7 @@ export default function App() {
               dir="auto"
               {...form.getInputProps("title")}
             />
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            <div className="ocos-grid">
               <TextInput
                 label={t("organization")}
                 dir="auto"
@@ -406,8 +405,8 @@ export default function App() {
                 dir="auto"
                 {...form.getInputProps("location")}
               />
-            </SimpleGrid>
-            <SimpleGrid cols={{ base: 1, sm: 2 }}>
+            </div>
+            <div className="ocos-grid">
               <TextInput
                 type="month"
                 label={t("startDate")}
@@ -418,7 +417,7 @@ export default function App() {
                 label={t("endDate")}
                 {...form.getInputProps("end_date")}
               />
-            </SimpleGrid>
+            </div>
             <Textarea
               label={t("description")}
               dir="auto"

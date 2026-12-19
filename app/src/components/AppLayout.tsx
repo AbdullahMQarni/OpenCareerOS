@@ -1,8 +1,9 @@
 import { Box, Group, Stack, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
 import type { ComponentType, ReactNode, SVGProps } from "react";
+import { useEffect, useRef } from "react";
 import { useTranslation } from "react-i18next";
 import type { Language } from "../language";
+import { useBreakpoint } from "../layout/breakpoints";
 import {
   BriefcaseIcon,
   FileTextIcon,
@@ -46,7 +47,7 @@ interface NavItem {
   Icon: ComponentType;
 }
 
-const desktopNavItems: NavItem[] = [
+const navItems: NavItem[] = [
   { id: "home", labelKey: "nav.home", Icon: HomeIcon },
   { id: "experience", labelKey: "nav.experience", Icon: BriefcaseIcon },
   { id: "knowledge", labelKey: "nav.knowledge", Icon: LayersIcon },
@@ -54,13 +55,6 @@ const desktopNavItems: NavItem[] = [
   { id: "applications", labelKey: "nav.applications", Icon: SendIcon },
   { id: "assistant", labelKey: "nav.assistant", Icon: AssistantIcon },
   { id: "settings", labelKey: "nav.settings", Icon: SettingsIcon },
-];
-
-const mobileNavItems: NavItem[] = [
-  { id: "home", labelKey: "nav.home", Icon: HomeIcon },
-  { id: "experience", labelKey: "nav.experience", Icon: BriefcaseIcon },
-  { id: "cvs", labelKey: "nav.cvs", Icon: FileTextIcon },
-  { id: "applications", labelKey: "nav.applications", Icon: SendIcon },
 ];
 
 export interface LanguageToggleProps {
@@ -112,14 +106,92 @@ export function AppLayout({
   children,
 }: AppLayoutProps) {
   const { t } = useTranslation();
-  const isDesktop = useMediaQuery("(min-width: 768px)", true);
+  const breakpoint = useBreakpoint();
+  const isCompact = breakpoint === "compact";
+  const isRail = breakpoint === "medium";
+  const bottomScrollRef = useRef<HTMLDivElement>(null);
+  const tabButtonRefs = useRef<Partial<Record<PageId, HTMLButtonElement>>>({});
+
+  useEffect(() => {
+    if (!isCompact) return;
+    const tab = tabButtonRefs.current[activePage];
+    const scroller = bottomScrollRef.current;
+    if (!tab || !scroller) return;
+
+    const reduceMotion = window.matchMedia(
+      "(prefers-reduced-motion: reduce)",
+    ).matches;
+    tab.scrollIntoView({
+      behavior: reduceMotion ? "auto" : "smooth",
+      block: "nearest",
+      inline: "center",
+    });
+  }, [activePage, isCompact]);
+
+  const renderNavButton = (
+    { id, labelKey, Icon }: NavItem,
+    variant: "sidebar" | "tab",
+  ) => {
+    const label = t(labelKey);
+    const isActiveTab = variant === "tab" && activePage === id;
+
+    const button =
+      variant === "sidebar" ? (
+        <button
+          key={id}
+          type="button"
+          className="ocos-nav-btn"
+          aria-label={label}
+          title={isRail ? label : undefined}
+          aria-current={activePage === id ? "page" : undefined}
+          onClick={() => onNavigate(id)}
+        >
+          <Icon />
+          <span className="ocos-nav-btn-label">{label}</span>
+        </button>
+      ) : (
+        <button
+          key={id}
+          ref={(node) => {
+            if (node) {
+              tabButtonRefs.current[id] = node;
+            } else {
+              delete tabButtonRefs.current[id];
+            }
+          }}
+          type="button"
+          className="ocos-tab-btn"
+          aria-label={isActiveTab ? undefined : label}
+          aria-current={isActiveTab ? "page" : undefined}
+          onClick={() => onNavigate(id)}
+        >
+          <Icon />
+          <span
+            className={
+              isActiveTab
+                ? "ocos-tab-btn-label"
+                : "ocos-tab-btn-label ocos-tab-btn-label--hidden"
+            }
+          >
+            {label}
+          </span>
+        </button>
+      );
+
+    return button;
+  };
 
   return (
     <Box className="ocos-app-shell">
-      {isDesktop && (
-        <aside className="ocos-sidebar" aria-label={t("nav.primary")}>
-          <Stack gap="xl">
-            <Group gap={0} px="sm" pt={4}>
+      {!isCompact && (
+        <aside
+          className={
+            isRail ? "ocos-sidebar ocos-sidebar--rail" : "ocos-sidebar"
+          }
+          aria-label={t("nav.primary")}
+        >
+          <Stack gap="xl" style={{ width: "100%" }}>
+            <Group gap={0} px="sm" pt={4} className="ocos-sidebar-wordmark">
               <Text
                 component="span"
                 style={{
@@ -145,32 +217,25 @@ export function AppLayout({
                 .
               </Text>
             </Group>
+            <Box className="ocos-sidebar-mark" aria-hidden="true">
+              O
+            </Box>
 
             <nav aria-label={t("nav.primary")}>
               <Stack gap={6}>
-                {desktopNavItems.map(({ id, labelKey, Icon }) => (
-                  <button
-                    key={id}
-                    type="button"
-                    className="ocos-nav-btn"
-                    aria-current={activePage === id ? "page" : undefined}
-                    onClick={() => onNavigate(id)}
-                  >
-                    <Icon />
-                    <span>{t(labelKey)}</span>
-                  </button>
-                ))}
+                {navItems.map((item) => renderNavButton(item, "sidebar"))}
               </Stack>
             </nav>
           </Stack>
 
-          <Stack gap="sm">
+          <Stack gap="sm" style={{ width: "100%" }}>
             <LanguageToggle
               language={language}
               onChange={onLanguageChange}
               ariaLabel={t("switchLanguage")}
             />
             <Text
+              className="ocos-sidebar-footer-note"
               style={{
                 fontSize: "12px",
                 lineHeight: 1.5,
@@ -188,20 +253,13 @@ export function AppLayout({
         <div className="ocos-main-inner">{children}</div>
       </main>
 
-      {!isDesktop && (
+      {isCompact && (
         <nav className="ocos-bottom-bar" aria-label={t("nav.primary")}>
-          {mobileNavItems.map(({ id, labelKey, Icon }) => (
-            <button
-              key={id}
-              type="button"
-              className="ocos-tab-btn"
-              aria-current={activePage === id ? "page" : undefined}
-              onClick={() => onNavigate(id)}
-            >
-              <Icon />
-              <span>{t(labelKey)}</span>
-            </button>
-          ))}
+          <div className="ocos-bottom-bar-fade">
+            <div ref={bottomScrollRef} className="ocos-bottom-bar-scroll">
+              {navItems.map((item) => renderNavButton(item, "tab"))}
+            </div>
+          </div>
         </nav>
       )}
     </Box>

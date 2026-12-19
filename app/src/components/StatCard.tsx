@@ -1,5 +1,4 @@
 import { Box, Text } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
 
 export type StatCardVariant = "saffron" | "sage" | "neutral";
 
@@ -37,7 +36,6 @@ export function StatCard({
   value,
   progress,
 }: StatCardProps) {
-  const isDesktop = useMediaQuery("(min-width: 768px)", true);
   const colors = variantStyles[variant];
   const clampedProgress =
     typeof progress === "number"
@@ -46,33 +44,18 @@ export function StatCard({
 
   return (
     <Box
-      style={{
-        backgroundColor: colors.backgroundColor,
-        borderRadius: "var(--ocos-radius-card)",
-        padding: isDesktop ? "20px 22px" : "16px 18px",
-        display: "flex",
-        flexDirection: "column",
-        gap: "8px",
-      }}
+      className="ocos-stat-card"
+      style={{ backgroundColor: colors.backgroundColor }}
     >
       <Text
-        style={{
-          fontSize: "14px",
-          fontWeight: 500,
-          color: colors.labelColor,
-          lineHeight: 1.4,
-        }}
+        className="ocos-stat-card-label"
+        style={{ color: colors.labelColor }}
       >
         {label}
       </Text>
       <Text
-        style={{
-          fontFamily: "var(--mantine-font-family-headings)",
-          fontSize: isDesktop ? "34px" : "26px",
-          fontWeight: 900,
-          lineHeight: 1.2,
-          color: colors.valueColor,
-        }}
+        className="ocos-stat-card-value"
+        style={{ color: colors.valueColor }}
       >
         {value}
       </Text>

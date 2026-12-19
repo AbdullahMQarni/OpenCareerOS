@@ -1,5 +1,4 @@
 import { Box, Group, Stack, Text, Title } from "@mantine/core";
-import { useMediaQuery } from "@mantine/hooks";
 import { Fragment, type ReactNode } from "react";
 import { isLikelyLtrMetaSegment } from "../kb";
 import { Tag, type TagVariant } from "./Tag";
@@ -49,21 +48,8 @@ export function RecordCard({
   actions,
   children,
 }: RecordCardProps) {
-  const isDesktop = useMediaQuery("(min-width: 768px)", true);
-
   return (
-    <Box
-      component="article"
-      style={{
-        backgroundColor: "var(--ocos-paper)",
-        borderRadius: "var(--ocos-radius-card)",
-        padding: isDesktop ? "20px 22px" : "16px 18px",
-        display: "grid",
-        gridTemplateColumns: "74px 1fr",
-        gap: "12px",
-        alignItems: "start",
-      }}
-    >
+    <Box component="article" className="ocos-record-card">
       <Text
         style={{
           fontFamily: "var(--mantine-font-family-headings)",
@@ -82,17 +68,7 @@ export function RecordCard({
           gap="xs"
           wrap="nowrap"
         >
-          <Title
-            order={3}
-            dir="auto"
-            style={{
-              fontSize: isDesktop ? "19px" : "17px",
-              lineHeight: 1.4,
-              color: "var(--ocos-text)",
-              overflowWrap: "anywhere",
-              minWidth: 0,
-            }}
-          >
+          <Title order={3} dir="auto" className="ocos-record-card-title">
             {title}
           </Title>
           {actions && (

@@ -336,7 +336,7 @@ export function ApplicationsPage({ greetingLine, topSlot }: PageProps) {
         topSlot={topSlot}
       />
 
-      <SimpleGrid cols={{ base: 1, sm: 3 }} spacing="lg">
+      <div className="ocos-grid">
         <StatCard
           variant="saffron"
           label={t("applicationsPage.statActive")}
@@ -355,7 +355,7 @@ export function ApplicationsPage({ greetingLine, topSlot }: PageProps) {
           label={t("applicationsPage.statOffers")}
           value={formatNumber(countByStatus(applications, "offer"), language)}
         />
-      </SimpleGrid>
+      </div>
 
       {loadFailed && (
         <Alert
@@ -394,9 +394,7 @@ export function ApplicationsPage({ greetingLine, topSlot }: PageProps) {
                 <Title order={2} style={{ fontSize: "20px" }}>
                   {statusLabel(status)} ({formatNumber(items.length, language)})
                 </Title>
-                <SimpleGrid cols={{ base: 1, md: 2 }} spacing="md">
-                  {items.map(renderCard)}
-                </SimpleGrid>
+                <div className="ocos-grid">{items.map(renderCard)}</div>
               </Stack>
             );
           })}

@@ -536,7 +536,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
             onAction={openAddPosition}
           />
         ) : (
-          <Stack gap="lg">{positions.map(renderPositionCard)}</Stack>
+          <div className="ocos-grid">{positions.map(renderPositionCard)}</div>
         )}
       </Stack>
 

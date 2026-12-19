@@ -464,168 +464,172 @@ export function AiCard() {
           {t("aiCard.disclosure")}
         </Text>
 
-        {notice && (
-          <Text size="sm" role={notice.kind}>
-            {notice.text}
-          </Text>
-        )}
-
-        <Select
-          label={t("aiCard.providerLabel")}
-          data={providers.map((p) => ({ value: p.id, label: p.name }))}
-          value={providerId}
-          onChange={onProviderChange}
-          allowDeselect={false}
-        />
-
-        {selectedProvider?.needs_key && (
-          <Stack gap="xs">
-            <PasswordInput
-              label={t("aiCard.apiKeyLabel")}
-              value={apiKeyInput}
-              onChange={(e) => {
-                setApiKeyInput(e.currentTarget.value);
-                setKeyEmptyError(false);
-              }}
-              autoComplete="off"
-              dir="ltr"
-            />
-            {keyEmptyError && (
-              <Text size="sm" c="red" role="alert">
-                {t("aiCard.keyEmptyError")}
-              </Text>
-            )}
-            {showKeySaved && (
-              <Text size="sm" role="status">
-                {t("aiCard.keySavedOnDevice")}
-              </Text>
-            )}
-            <Group>
-              <Button
-                onClick={() => void handleSaveKey()}
-                loading={savingKey}
-                disabled={clearingKey}
-              >
-                {t("aiCard.saveKey")}
-              </Button>
-              <Button
-                variant="outline"
-                color="red"
-                onClick={() => void handleClearKey()}
-                loading={clearingKey}
-                disabled={savingKey || !showKeySaved}
-              >
-                {t("aiCard.removeKey")}
-              </Button>
-            </Group>
-          </Stack>
-        )}
-
-        {providerId === "local" && selectedProvider && (
-          <Stack gap={4}>
-            <TextInput
-              label={t("aiCard.baseUrlLabel")}
-              placeholder={selectedProvider.default_base_url}
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.currentTarget.value)}
-              dir="ltr"
-              error={baseUrlInvalid ? t("aiCard.baseUrlInvalid") : undefined}
-            />
-            <Text size="xs" c="var(--ocos-text-muted)">
-              {t("aiCard.baseUrlHint")}
-            </Text>
-          </Stack>
-        )}
-
-        {providerId === "custom" && (
-          <Stack gap={4}>
-            <Select
-              label={t("aiCard.customPresetLabel")}
-              data={customPresetSelectData}
-              value={customPresetId}
-              onChange={onCustomPresetChange}
-              allowDeselect={false}
-            />
-            <TextInput
-              label={t("aiCard.baseUrlLabel")}
-              placeholder={t("aiCard.customBaseUrlPlaceholder")}
-              value={baseUrl}
-              onChange={(e) => setBaseUrl(e.currentTarget.value)}
-              dir="ltr"
-              error={customBaseUrlError}
-            />
-            <Text size="xs" c="var(--ocos-text-muted)">
-              {t("aiCard.customBaseUrlHint")}
-            </Text>
-            {customDataHost && (
-              <Text size="sm" dir="ltr">
-                {t("aiCard.dataGoesTo", { host: customDataHost })}
-              </Text>
-            )}
-          </Stack>
-        )}
-
-        <Stack gap="xs">
-          <Select
-            label={t("aiCard.modelLabel")}
-            placeholder={t("aiCard.modelPlaceholder")}
-            data={modelData}
-            value={model || null}
-            onChange={(v) => setModel(v ?? "")}
-            searchable
-            searchValue={modelSearch}
-            onSearchChange={(value) => {
-              setModelSearch(value);
-              const trimmed = value.trim();
-              if (trimmed) setModel(trimmed);
-            }}
-            dir="ltr"
-          />
-          <Group align="flex-end">
-            <Button
-              variant="default"
-              onClick={() => void handleLoadModels()}
-              loading={loadingModels}
-              disabled={!canLoadModelsWithUrl}
-            >
-              {t("aiCard.loadModels")}
-            </Button>
-          </Group>
-          {modelsNotice && (
-            <Text size="sm" role={modelsNotice.kind}>
-              {modelsNotice.text}
+        <Stack gap="sm" className="ocos-readable-fields">
+          {notice && (
+            <Text size="sm" role={notice.kind}>
+              {notice.text}
             </Text>
           )}
+
+          <Select
+            label={t("aiCard.providerLabel")}
+            data={providers.map((p) => ({ value: p.id, label: p.name }))}
+            value={providerId}
+            onChange={onProviderChange}
+            allowDeselect={false}
+          />
+
+          {selectedProvider?.needs_key && (
+            <Stack gap="xs">
+              <PasswordInput
+                label={t("aiCard.apiKeyLabel")}
+                value={apiKeyInput}
+                onChange={(e) => {
+                  setApiKeyInput(e.currentTarget.value);
+                  setKeyEmptyError(false);
+                }}
+                autoComplete="off"
+                dir="ltr"
+              />
+              {keyEmptyError && (
+                <Text size="sm" c="red" role="alert">
+                  {t("aiCard.keyEmptyError")}
+                </Text>
+              )}
+              {showKeySaved && (
+                <Text size="sm" role="status">
+                  {t("aiCard.keySavedOnDevice")}
+                </Text>
+              )}
+              <Group>
+                <Button
+                  onClick={() => void handleSaveKey()}
+                  loading={savingKey}
+                  disabled={clearingKey}
+                >
+                  {t("aiCard.saveKey")}
+                </Button>
+                <Button
+                  variant="outline"
+                  color="red"
+                  onClick={() => void handleClearKey()}
+                  loading={clearingKey}
+                  disabled={savingKey || !showKeySaved}
+                >
+                  {t("aiCard.removeKey")}
+                </Button>
+              </Group>
+            </Stack>
+          )}
+
+          {providerId === "local" && selectedProvider && (
+            <Stack gap={4}>
+              <TextInput
+                label={t("aiCard.baseUrlLabel")}
+                placeholder={selectedProvider.default_base_url}
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.currentTarget.value)}
+                dir="ltr"
+                error={baseUrlInvalid ? t("aiCard.baseUrlInvalid") : undefined}
+              />
+              <Text size="xs" c="var(--ocos-text-muted)">
+                {t("aiCard.baseUrlHint")}
+              </Text>
+            </Stack>
+          )}
+
+          {providerId === "custom" && (
+            <Stack gap={4}>
+              <Select
+                label={t("aiCard.customPresetLabel")}
+                data={customPresetSelectData}
+                value={customPresetId}
+                onChange={onCustomPresetChange}
+                allowDeselect={false}
+              />
+              <TextInput
+                label={t("aiCard.baseUrlLabel")}
+                placeholder={t("aiCard.customBaseUrlPlaceholder")}
+                value={baseUrl}
+                onChange={(e) => setBaseUrl(e.currentTarget.value)}
+                dir="ltr"
+                error={customBaseUrlError}
+              />
+              <Text size="xs" c="var(--ocos-text-muted)">
+                {t("aiCard.customBaseUrlHint")}
+              </Text>
+              {customDataHost && (
+                <Text size="sm" dir="ltr">
+                  {t("aiCard.dataGoesTo", { host: customDataHost })}
+                </Text>
+              )}
+            </Stack>
+          )}
+
+          <Stack gap="xs">
+            <Select
+              label={t("aiCard.modelLabel")}
+              placeholder={t("aiCard.modelPlaceholder")}
+              data={modelData}
+              value={model || null}
+              onChange={(v) => setModel(v ?? "")}
+              searchable
+              searchValue={modelSearch}
+              onSearchChange={(value) => {
+                setModelSearch(value);
+                const trimmed = value.trim();
+                if (trimmed) setModel(trimmed);
+              }}
+              dir="ltr"
+            />
+            <Group align="flex-end">
+              <Button
+                variant="default"
+                onClick={() => void handleLoadModels()}
+                loading={loadingModels}
+                disabled={!canLoadModelsWithUrl}
+              >
+                {t("aiCard.loadModels")}
+              </Button>
+            </Group>
+            {modelsNotice && (
+              <Text size="sm" role={modelsNotice.kind}>
+                {modelsNotice.text}
+              </Text>
+            )}
+          </Stack>
+
+          <Group>
+            <Button
+              onClick={() => void handleSaveSettings()}
+              loading={savingSettings}
+              disabled={!canSaveSettings}
+            >
+              {t("aiCard.saveSettings")}
+            </Button>
+            <Button
+              variant="outline"
+              onClick={() => void handleTest()}
+              loading={testing}
+              disabled={!settingsMatchSaved}
+              title={
+                !settingsMatchSaved ? t("aiCard.testNeedsSave") : undefined
+              }
+            >
+              {t("aiCard.testConnection")}
+            </Button>
+          </Group>
+
+          {testAlert && (
+            <Alert
+              color={testAlert.kind === "success" ? "green" : "red"}
+              variant="light"
+              role={testAlert.kind === "success" ? "status" : "alert"}
+            >
+              {testAlert.text}
+            </Alert>
+          )}
         </Stack>
-
-        <Group>
-          <Button
-            onClick={() => void handleSaveSettings()}
-            loading={savingSettings}
-            disabled={!canSaveSettings}
-          >
-            {t("aiCard.saveSettings")}
-          </Button>
-          <Button
-            variant="outline"
-            onClick={() => void handleTest()}
-            loading={testing}
-            disabled={!settingsMatchSaved}
-            title={!settingsMatchSaved ? t("aiCard.testNeedsSave") : undefined}
-          >
-            {t("aiCard.testConnection")}
-          </Button>
-        </Group>
-
-        {testAlert && (
-          <Alert
-            color={testAlert.kind === "success" ? "green" : "red"}
-            variant="light"
-            role={testAlert.kind === "success" ? "status" : "alert"}
-          >
-            {testAlert.text}
-          </Alert>
-        )}
       </Stack>
     </Box>
   );

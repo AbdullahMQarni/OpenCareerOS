@@ -170,7 +170,7 @@ export function CertificatesTab({
           onAction={openAdd}
         />
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+        <div className="ocos-grid">
           {items.map((item) => {
             const issuedFormatted = formatYearMonth(item.issued_on, language);
             const expiresFormatted = formatYearMonth(item.expires_on, language);
@@ -202,7 +202,7 @@ export function CertificatesTab({
               />
             );
           })}
-        </SimpleGrid>
+        </div>
       )}
 
       <FormModal

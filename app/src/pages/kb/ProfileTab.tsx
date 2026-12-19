@@ -319,16 +319,14 @@ export function ProfileTab({
             onAction={openAddContact}
           />
         ) : (
-          <SimpleGrid
-            cols={{ base: 1, sm: 2 }}
-            spacing="md"
-            role="list"
+          <ul
+            className="ocos-grid"
             style={{ listStyle: "none", margin: 0, padding: 0 }}
           >
             {contacts.map((contact) => (
               <Box
                 key={contact.id}
-                role="listitem"
+                component="li"
                 style={{
                   backgroundColor: "var(--ocos-paper)",
                   borderRadius: "var(--ocos-radius-card)",
@@ -386,7 +384,7 @@ export function ProfileTab({
                 </Group>
               </Box>
             ))}
-          </SimpleGrid>
+          </ul>
         )}
       </Stack>
 

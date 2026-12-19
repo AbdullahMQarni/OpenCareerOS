@@ -1,12 +1,4 @@
-import {
-  Button,
-  Group,
-  Select,
-  SimpleGrid,
-  Stack,
-  TextInput,
-  Title,
-} from "@mantine/core";
+import { Button, Group, Select, Stack, TextInput, Title } from "@mantine/core";
 import { useForm } from "@mantine/form";
 import { useState } from "react";
 import { useTranslation } from "react-i18next";
@@ -149,7 +141,7 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
           onAction={openAdd}
         />
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+        <div className="ocos-grid">
           {items.map((item) => {
             const levelLabel = item.proficiency
               ? t(`kb.languages.levels.${item.proficiency}`, {
@@ -181,7 +173,7 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
               />
             );
           })}
-        </SimpleGrid>
+        </div>
       )}
 
       <FormModal

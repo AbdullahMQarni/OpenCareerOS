@@ -2,14 +2,12 @@ import {
   Alert,
   Box,
   Button,
-  Grid,
   Group,
   Loader,
   Modal,
   Paper,
   SegmentedControl,
   Select,
-  SimpleGrid,
   Slider,
   Stack,
   Switch,
@@ -645,7 +643,7 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
           onAction={() => setCreateOpen(true)}
         />
       ) : (
-        <SimpleGrid cols={{ base: 1, md: 2 }} spacing="lg">
+        <div className="ocos-grid">
           {cvs.map((cv) => (
             <Box
               key={cv.id}
@@ -673,7 +671,7 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
               />
             </Box>
           ))}
-        </SimpleGrid>
+        </div>
       )}
     </>
   );
@@ -1027,8 +1025,8 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
               description={t("cvPage.preserveDiacriticsHint")}
             />
 
-            <Grid gutter="lg" align="flex-start">
-              <Grid.Col span={{ base: 12, md: 7 }}>
+            <div className="ocos-split">
+              <div className="ocos-split__main">
                 <Stack gap="lg">
                   {renderLayoutPanel()}
                   <Title order={2} style={{ fontSize: "20px" }}>
@@ -1188,9 +1186,9 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
                     );
                   })}
                 </Stack>
-              </Grid.Col>
-              <Grid.Col span={{ base: 12, md: 5 }}>{renderPreview()}</Grid.Col>
-            </Grid>
+              </div>
+              <div className="ocos-split__side">{renderPreview()}</div>
+            </div>
           </>
         )
       )}
