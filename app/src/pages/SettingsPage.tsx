@@ -14,6 +14,8 @@ import { useTranslation } from "react-i18next";
 import {
   type AppInfo,
   appInfo,
+  backupArchiveExport,
+  backupArchiveImport,
   backupExport,
   backupImport,
   type ImportReport,
@@ -48,6 +50,7 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [importOpen, setImportOpen] = useState(false);
+  const [archiveImportOpen, setArchiveImportOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const [importReport, setImportReport] = useState<ImportReport | null>(null);
 
@@ -101,6 +104,46 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
       }
     } catch {
       setError(t("settingsPage.importError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleArchiveExport = async () => {
+    setError(null);
+    setNotice(null);
+    setBusy(true);
+    try {
+      const path = await backupArchiveExport();
+      setNotice(
+        path
+          ? t("settingsPage.archiveExportSuccess", { path })
+          : t("settingsPage.exportCancelled"),
+      );
+    } catch {
+      setError(t("settingsPage.archiveExportError"));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const handleArchiveImport = async () => {
+    setError(null);
+    setNotice(null);
+    setImportReport(null);
+    setArchiveImportOpen(false);
+    setBusy(true);
+    try {
+      const report = await backupArchiveImport();
+      if (!report) {
+        setNotice(t("settingsPage.importCancelled"));
+      } else {
+        setImportReport(report);
+        setNotice(t("settingsPage.archiveImportSuccess"));
+        window.location.reload();
+      }
+    } catch {
+      setError(t("settingsPage.archiveImportError"));
     } finally {
       setBusy(false);
     }
@@ -171,11 +214,28 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
             {t("settingsPage.backupTitle")}
           </Title>
           <Group gap="sm" wrap="wrap">
-            <Button loading={busy} onClick={() => void handleExport()}>
-              {t("settingsPage.backupExport")}
+            <Button loading={busy} onClick={() => void handleArchiveExport()}>
+              {t("settingsPage.archiveExport")}
             </Button>
             <Button
               variant="outline"
+              loading={busy}
+              color="red"
+              onClick={() => setArchiveImportOpen(true)}
+            >
+              {t("settingsPage.archiveImport")}
+            </Button>
+          </Group>
+          <Group gap="sm" wrap="wrap">
+            <Button
+              variant="subtle"
+              loading={busy}
+              onClick={() => void handleExport()}
+            >
+              {t("settingsPage.backupExport")}
+            </Button>
+            <Button
+              variant="subtle"
               loading={busy}
               color="red"
               onClick={() => setImportOpen(true)}
@@ -230,6 +290,18 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
           )}
         </Text>
       )}
+
+      <ModalConfirm
+        opened={archiveImportOpen}
+        onClose={() => setArchiveImportOpen(false)}
+        title={t("settingsPage.archiveImportConfirmTitle")}
+        body={t("settingsPage.archiveImportConfirmBody")}
+        confirmLabel={t("settingsPage.archiveImport")}
+        cancelLabel={t("applicationsPage.cancel")}
+        onConfirm={() => void handleArchiveImport()}
+        loading={busy}
+        destructive
+      />
 
       <ModalConfirm
         opened={importOpen}

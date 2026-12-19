@@ -304,6 +304,14 @@ export const backupExport = () => invoke<string | null>("backup_export");
 /** Open dialog -> REPLACES all data with the backup. Confirm with the user first. */
 export const backupImport = () => invoke<ImportReport | null>("backup_import");
 
+export interface ArchiveImportReport extends ImportReport {
+  templates: number;
+}
+export const backupArchiveExport = () =>
+  invoke<string | null>("backup_archive_export");
+export const backupArchiveImport = () =>
+  invoke<ArchiveImportReport | null>("backup_archive_import");
+
 export const appInfo = () => invoke<AppInfo>("app_info");
 
 // Back-compat wrappers used by the Experience page.

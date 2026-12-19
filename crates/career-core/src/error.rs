@@ -2,6 +2,10 @@ use thiserror::Error;
 
 #[derive(Debug, Error)]
 pub enum Error {
+    #[error("file error: {0}")]
+    Io(#[from] std::io::Error),
+    #[error("archive error: {0}")]
+    Zip(#[from] zip::result::ZipError),
     #[error("database error: {0}")]
     Sqlite(#[from] rusqlite::Error),
     #[error("migration error: {0}")]

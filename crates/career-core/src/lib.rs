@@ -1,5 +1,6 @@
 //! OpenCareerOS domain core: facts, CV overrides, and application snapshots.
 
+pub mod archive;
 mod backup;
 mod db;
 mod error;
@@ -10,6 +11,7 @@ mod rows;
 mod text;
 mod util;
 
+pub use archive::{restore_archive, write_archive, ArchiveSummary, RestoreReport};
 pub use backup::{ImportReport, EXPORT_FORMAT};
 pub use db::{open, open_in_memory, Db};
 pub use error::{Error, Result};

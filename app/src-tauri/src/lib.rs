@@ -426,6 +426,12 @@ struct ImportReport {
 }
 
 #[derive(Serialize)]
+struct ArchiveImportReport {
+    counts: std::collections::HashMap<String, usize>,
+    templates: usize,
+}
+
+#[derive(Serialize)]
 struct TemplateList {
     templates: Vec<career_pdf::Template>,
     problems: Vec<career_pdf::TemplateProblem>,
@@ -553,6 +559,59 @@ async fn backup_import(app: tauri::AppHandle) -> Result<Option<ImportReport>, St
     .map_err(|e| e.to_string())?
 }
 
+#[tauri::command]
+async fn backup_archive_export(app: tauri::AppHandle) -> Result<Option<String>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let name = format!(
+            "opencareeros-backup-{}.ocosbak",
+            chrono::Local::now().format("%Y-%m-%d")
+        );
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("OpenCareerOS backup", &["ocosbak"])
+            .set_file_name(name)
+            .blocking_save_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        let state = app.state::<DbState>();
+        let db = state.db.lock().map_err(|e| e.to_string())?;
+        career_core::write_archive(&db, &state.templates_dir, &path).map_err(|e| e.to_string())?;
+        Ok(Some(path.to_string_lossy().into_owned()))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
+#[tauri::command]
+async fn backup_archive_import(
+    app: tauri::AppHandle,
+) -> Result<Option<ArchiveImportReport>, String> {
+    tauri::async_runtime::spawn_blocking(move || {
+        let Some(file) = app
+            .dialog()
+            .file()
+            .add_filter("OpenCareerOS backup", &["ocosbak"])
+            .blocking_pick_file()
+        else {
+            return Ok(None);
+        };
+        let path = file.into_path().map_err(|e| e.to_string())?;
+        let state = app.state::<DbState>();
+        let db = state.db.lock().map_err(|e| e.to_string())?;
+        let report = career_core::restore_archive(&db, &state.templates_dir, &path)
+            .map_err(|e| e.to_string())?;
+        Ok(Some(ArchiveImportReport {
+            counts: report.counts,
+            templates: report.templates,
+        }))
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
     let builder = tauri::Builder::default().plugin(tauri_plugin_dialog::init());
@@ -604,6 +663,8 @@ pub fn run() {
             cv_export_pdf,
             backup_export,
             backup_import,
+            backup_archive_export,
+            backup_archive_import,
         ])
         .run(tauri::generate_context!())
         .expect("error while running OpenCareerOS");

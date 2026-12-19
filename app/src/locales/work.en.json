@@ -114,8 +114,8 @@
   "settingsPage": {
     "headline": "Settings",
     "backupTitle": "Backup",
-    "backupExport": "Back up data",
-    "backupImport": "Import backup",
+    "backupExport": "Export facts (JSON)",
+    "backupImport": "Import facts (JSON)",
     "exportSuccess": "Backup saved to: {{path}}",
     "exportCancelled": "Backup was not saved.",
     "importConfirmTitle": "Import backup?",
@@ -138,6 +138,14 @@
     "updateInstall": "Update now",
     "updateInstalling": "Downloading and installing… the app will restart automatically.",
     "updateError": "Couldn't check for or install the update. Check your connection and try again.",
-    "updateDataNote": "Updating never touches your data; it stays on your device."
+    "updateDataNote": "Updating never touches your data; it stays on your device.",
+    "archiveExport": "Full backup",
+    "archiveImport": "Restore full backup",
+    "archiveExportSuccess": "Full backup saved to: {{path}}",
+    "archiveExportError": "Could not create full backup.",
+    "archiveImportSuccess": "Full backup restored.",
+    "archiveImportError": "Could not restore full backup. If a file could not be written, data may already have been restored and some templates may be missing. Check file permissions and try again.",
+    "archiveImportConfirmTitle": "Restore full backup?",
+    "archiveImportConfirmBody": "This replaces all current data and overwrites templates with the same name. Other existing templates are kept. This cannot be undone."
   }
 }
