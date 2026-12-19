@@ -164,6 +164,7 @@ pub(crate) fn row_cv_item(row: &Row<'_>) -> rusqlite::Result<CvItem> {
 
 pub(crate) fn row_application(row: &Row<'_>) -> rusqlite::Result<Application> {
     Ok(Application {
+        revision: row.get("revision")?,
         id: row.get("id")?,
         company: row.get("company")?,
         role: row.get("role")?,

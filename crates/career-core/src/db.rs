@@ -1248,7 +1248,7 @@ impl Db {
         }
         let n = self.conn.execute(
             "UPDATE applications SET company = ?2, role = ?3, url = ?4, status = ?5, applied_on = ?6,
-             next_action = ?7, next_action_on = ?8, notes = ?9, cv_version_id = ?10, updated_at = ?11
+             next_action = ?7, next_action_on = ?8, notes = ?9, cv_version_id = ?10, updated_at = ?11, revision = revision + 1
              WHERE id = ?1 AND deleted_at IS NULL",
             params![
                 id,
@@ -1276,7 +1276,7 @@ impl Db {
     pub fn soft_delete_application(&self, id: &str) -> Result<()> {
         let now = now_rfc3339_utc();
         let n = self.conn.execute(
-            "UPDATE applications SET deleted_at = ?2, updated_at = ?2 WHERE id = ?1 AND deleted_at IS NULL",
+            "UPDATE applications SET deleted_at = ?2, updated_at = ?2, revision = revision + 1 WHERE id = ?1 AND deleted_at IS NULL",
             params![id, now],
         )?;
         if n == 0 {
@@ -1305,7 +1305,7 @@ impl Db {
         let snapshot = serde_json::to_string(&resolved)?;
         let now = now_rfc3339_utc();
         let n = self.conn.execute(
-            "UPDATE applications SET cv_snapshot_json = ?2, cv_version_id = ?3, updated_at = ?4
+            "UPDATE applications SET cv_snapshot_json = ?2, cv_version_id = ?3, updated_at = ?4, revision = revision + 1
              WHERE id = ?1 AND deleted_at IS NULL",
             params![application_id, snapshot, cv_id, now],
         )?;

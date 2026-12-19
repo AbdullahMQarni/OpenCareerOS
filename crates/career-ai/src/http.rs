@@ -52,6 +52,14 @@ pub(crate) struct Http {
 }
 impl Http {
     pub fn send(&self, path: &str, body: Option<Value>) -> Result<Value, AiError> {
+        self.send_with_timeout(path, body, Duration::from_secs(60))
+    }
+    pub fn send_with_timeout(
+        &self,
+        path: &str,
+        body: Option<Value>,
+        timeout: Duration,
+    ) -> Result<Value, AiError> {
         let url = format!("{}{path}", self.base);
         validate_url(
             self.cfg.provider,
@@ -60,7 +68,7 @@ impl Http {
             self.test_http,
         )?;
         let agent: ureq::Agent = ureq::Agent::config_builder()
-            .timeout_global(Some(Duration::from_secs(60)))
+            .timeout_global(Some(timeout.min(Duration::from_secs(60))))
             .timeout_connect(Some(Duration::from_secs(10)))
             .max_redirects(0)
             .max_redirects_will_error(false)

@@ -1,5 +1,5 @@
 [workspace]
-members = ["crates/career-core", "crates/career-pdf", "crates/career-ai", "app/src-tauri"]
+members = ["crates/career-core", "crates/career-pdf", "crates/career-ai", "crates/career-tools", "app/src-tauri"]
 exclude = ["spikes"]
 resolver = "3"
 

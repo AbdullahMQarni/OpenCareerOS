@@ -559,6 +559,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "career-tools"
+version = "0.1.0"
+dependencies = [
+ "career-core",
+ "serde",
+ "serde_json",
+ "thiserror 2.0.21",
+]
+
+[[package]]
 name = "cargo-platform"
 version = "0.3.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -3749,6 +3759,7 @@ dependencies = [
  "career-ai",
  "career-core",
  "career-pdf",
+ "career-tools",
  "chrono",
  "keyring",
  "serde",

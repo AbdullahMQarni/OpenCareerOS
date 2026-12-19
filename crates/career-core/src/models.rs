@@ -145,6 +145,7 @@ pub struct CvItem {
 
 #[derive(Debug, Clone, Serialize, Deserialize, PartialEq, Eq)]
 pub struct Application {
+    pub revision: i64,
     pub id: String,
     pub company: String,
     pub role: String,

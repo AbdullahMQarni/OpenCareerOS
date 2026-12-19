@@ -823,3 +823,195 @@ fn content_parts_array_is_accepted() {
     );
     assert_eq!(res.text, "Hello");
 }
+
+fn tool_specs() -> Vec<ToolSpec> {
+    vec![ToolSpec {
+        name: "lookup".into(),
+        description: "Look up data".into(),
+        input_schema: json!({"type":"object","properties":{"q":{"type":"string"}}}),
+    }]
+}
+fn tools_turns() -> Vec<TurnMsg> {
+    vec![
+        TurnMsg::System {
+            text: "system".into(),
+        },
+        TurnMsg::User {
+            text: "question".into(),
+        },
+    ]
+}
+#[test]
+fn tools_calls_arguments_and_multiple_calls() {
+    for provider in [ProviderId::OpenAi, ProviderId::Custom, ProviderId::Local] {
+        for args in [json!({"q":"rust"}), json!("{\"q\":\"rust\"}")] {
+            let response = json!({"choices":[{"message":{"content":"Plan","tool_calls":[{"id":"one","type":"function","function":{"name":"lookup","arguments":args}},{"id":"two","type":"function","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}],"usage":{"prompt_tokens":12,"completion_tokens":4}});
+            let (result, _, _, _, body) = exchange(provider, response, |c| {
+                c.complete_with_tools(&tools_turns(), &tool_specs(), &ToolOptions::default())
+            });
+            let turn = result.unwrap();
+            assert_eq!(turn.content.len(), 3);
+            assert!(
+                matches!(&turn.content[1],ToolContent::Call(c) if c.call_id=="one"&&c.arguments==json!({"q":"rust"}))
+            );
+            assert_eq!(turn.usage.input_tokens, Some(12));
+            assert_eq!(turn.finish_reason.as_deref(), Some("tool_calls"));
+            assert_eq!(body["tools"][0]["type"], "function");
+            assert_eq!(
+                body["tools"][0]["function"]["parameters"],
+                tool_specs()[0].input_schema
+            );
+        }
+    }
+}
+#[test]
+fn tools_round_trip_with_tool_call_id() {
+    let server = Server::http("127.0.0.1:0").unwrap();
+    let base = format!("http://{}", server.server_addr());
+    let handle = thread::spawn(move || {
+        for i in 0..2 {
+            let mut r = server
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap();
+            let mut body = String::new();
+            r.as_reader().read_to_string(&mut body).unwrap();
+            let b: Value = serde_json::from_str(&body).unwrap();
+            let response = if i == 0 {
+                json!({"choices":[{"message":{"content":null,"tool_calls":[{"id":"c1","function":{"name":"lookup","arguments":"{}"}}]},"finish_reason":"tool_calls"}]})
+            } else {
+                assert_eq!(b["messages"][2]["tool_calls"][0]["id"], "c1");
+                assert_eq!(
+                    b["messages"][2]["tool_calls"][0]["function"]["arguments"],
+                    "{}"
+                );
+                assert_eq!(
+                    b["messages"][3],
+                    json!({"role":"tool","tool_call_id":"c1","content":"{\"found\":true}"})
+                );
+                json!({"choices":[{"message":{"content":"Found"},"finish_reason":"stop"}]})
+            };
+            r.respond(Response::from_string(response.to_string()))
+                .unwrap();
+        }
+    });
+    let client = mock_client(ProviderId::OpenAi, base);
+    let mut turns = tools_turns();
+    let first = client
+        .complete_with_tools(&turns, &tool_specs(), &ToolOptions::default())
+        .unwrap();
+    turns.push(TurnMsg::Assistant {
+        content: first.content,
+        continuation: first.continuation,
+    });
+    turns.push(TurnMsg::Tool {
+        call_id: "c1".into(),
+        text: "{\"found\":true}".into(),
+    });
+    let last = client
+        .complete_with_tools(&turns, &tool_specs(), &ToolOptions::default())
+        .unwrap();
+    assert_eq!(
+        last.content,
+        vec![ToolContent::Text {
+            text: "Found".into()
+        }]
+    );
+    handle.join().unwrap();
+}
+#[test]
+fn tools_unknown_malformed_and_empty_are_redacted() {
+    for (name, args) in [
+        ("unknown", json!({})),
+        ("lookup", json!("{bad secret-test-key-123")),
+        ("lookup", json!([1])),
+    ] {
+        let v = json!({"choices":[{"message":{"tool_calls":[{"id":"c","function":{"name":name,"arguments":args}}]}}]});
+        let (result, _, _, _, _) = exchange(ProviderId::OpenAi, v, |c| {
+            c.complete_with_tools(&tools_turns(), &tool_specs(), &ToolOptions::default())
+        });
+        if name == "unknown" {
+            let e = result.unwrap_err();
+            assert!(matches!(e, AiError::Parse(_)));
+            assert!(!e.to_string().contains(KEY));
+        } else {
+            let turn = result.unwrap();
+            assert!(matches!(&turn.content[0], ToolContent::Call(c) if !c.arguments.is_object()));
+        }
+    }
+    for content in [Value::Null, json!(""), json!("<think>reasoning</think>")] {
+        let (result, _, _, _, _) = exchange(
+            ProviderId::Custom,
+            json!({"choices":[{"message":{"content":content}}]}),
+            |c| c.complete_with_tools(&tools_turns(), &tool_specs(), &ToolOptions::default()),
+        );
+        assert!(result.unwrap_err().to_string().contains("empty"));
+    }
+}
+#[test]
+fn tools_status_mapping_and_synthetic_capability_cache() {
+    for status in [400, 422, 501, 401, 429] {
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.server_addr());
+        let handle = thread::spawn(move || {
+            let r = server
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap();
+            r.respond(Response::from_string(KEY).with_status_code(status))
+                .unwrap();
+        });
+        let c = mock_client(ProviderId::OpenAi, base);
+        let e = c
+            .complete_with_tools(&tools_turns(), &tool_specs(), &ToolOptions::default())
+            .unwrap_err();
+        handle.join().unwrap();
+        if matches!(status, 400 | 422 | 501) {
+            assert!(matches!(e, AiError::Unsupported));
+        } else {
+            assert!(matches!(e,AiError::Http{status:s,..} if s==status));
+            assert!(!e.to_string().contains(KEY));
+        }
+    }
+    for supported in [true, false] {
+        let server = Server::http("127.0.0.1:0").unwrap();
+        let base = format!("http://{}", server.server_addr());
+        let handle = thread::spawn(move || {
+            let mut r = server
+                .recv_timeout(Duration::from_secs(5))
+                .unwrap()
+                .unwrap();
+            let mut text = String::new();
+            r.as_reader().read_to_string(&mut text).unwrap();
+            let body: Value = serde_json::from_str(&text).unwrap();
+            assert_eq!(body["tools"][0]["function"]["name"], "capability_check");
+            assert_eq!(body["messages"].as_array().unwrap().len(), 1);
+            assert!(!text.contains("career_facts"));
+            let response = if supported {
+                Response::from_string(json!({"choices":[{"message":{"tool_calls":[{"id":"probe","function":{"name":"capability_check","arguments":"{}"}}]}}]}).to_string())
+            } else {
+                Response::from_string("unsupported").with_status_code(400)
+            };
+            r.respond(response).unwrap();
+            assert!(server
+                .recv_timeout(Duration::from_millis(150))
+                .unwrap()
+                .is_none());
+        });
+        let c = mock_client(ProviderId::OpenAi, base);
+        assert_eq!(c.supports_tools().unwrap(), supported);
+        assert_eq!(c.supports_tools().unwrap(), supported);
+        handle.join().unwrap();
+    }
+}
+#[test]
+fn non_openai_providers_keep_chat_but_do_not_support_tools() {
+    for p in [ProviderId::Anthropic, ProviderId::Gemini] {
+        let c = mock_client(p, "http://127.0.0.1:1".into());
+        assert!(!c.supports_tools().unwrap());
+        assert!(matches!(
+            c.complete_with_tools(&tools_turns(), &tool_specs(), &ToolOptions::default()),
+            Err(AiError::Unsupported)
+        ));
+    }
+}

@@ -387,6 +387,105 @@ export const aiContextPreview = (mode: ContextMode) =>
 export const aiChat = (messages: ChatMessage[], context: ContextMode) =>
   invoke<ChatReply>("ai_chat", { messages, context });
 
+// ---- Agent assistant (tool loop; ADR 0004) ----
+export type AgentStatus = "done" | "needs_confirmation" | "error";
+
+export interface AgentUsage {
+  rounds: number;
+  calls: number;
+  input_tokens: number | null;
+  output_tokens: number | null;
+}
+
+export type UiAction = {
+  type: "open_page";
+  page:
+    | "cvs"
+    | "applications"
+    | "knowledge"
+    | "experience"
+    | "settings"
+    | "assistant";
+};
+
+export type AgentStep =
+  | { kind: "text"; text: string }
+  | {
+      kind: "tool";
+      call_id: string;
+      tool: string;
+      label: string;
+      args_summary: string;
+      status: "ok" | "denied" | "error";
+      result_summary: string;
+      action_id: string | null;
+      ui_action: UiAction | null;
+    };
+
+export interface PendingCall {
+  call_id: string;
+  tool: string;
+  label: string;
+  risk: "write" | "destructive";
+  summary: string;
+  changes: {
+    field: string;
+    before: string | null;
+    after: string | null;
+  }[];
+}
+
+export interface AgentTurn {
+  session_id: string;
+  status: AgentStatus;
+  steps: AgentStep[];
+  pending: PendingCall[];
+  reply: string | null;
+  error: string | null;
+  usage: AgentUsage;
+  model: string;
+  host: string;
+}
+
+export interface AgentDecision {
+  call_id: string;
+  approve: boolean;
+}
+
+export interface AgentAction {
+  id: string;
+  at: string;
+  tool: string;
+  label: string;
+  summary: string;
+  source: string;
+  undoable: boolean;
+  undone: boolean;
+}
+
+export interface AgentUndoResult {
+  ok: boolean;
+  message: string;
+}
+
+export const agentSend = (
+  sessionId: string | null,
+  message: string,
+  context: ContextMode,
+) => invoke<AgentTurn>("agent_send", { sessionId, message, context });
+
+export const agentDecide = (sessionId: string, decisions: AgentDecision[]) =>
+  invoke<AgentTurn>("agent_decide", { sessionId, decisions });
+
+export const agentCancel = (sessionId: string) =>
+  invoke<void>("agent_cancel", { sessionId });
+
+export const agentActions = (limit: number) =>
+  invoke<AgentAction[]>("agent_actions", { limit });
+
+export const agentUndo = (actionId: string) =>
+  invoke<AgentUndoResult>("agent_undo", { actionId });
+
 // Back-compat wrappers used by the Experience page.
 export const listPositions = () => kbList("positions");
 export const createPosition = (input: NewPosition) =>

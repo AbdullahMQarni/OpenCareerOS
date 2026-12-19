@@ -59,7 +59,7 @@ fn validate_messages(messages: &[ChatMessage]) -> Result<(), String> {
     }
     Ok(())
 }
-fn system_prompt(mode: ContextMode, context: &str) -> String {
+pub(crate) fn system_prompt(mode: ContextMode, context: &str) -> String {
     if mode == ContextMode::None {
         CAREER_SYSTEM.into()
     } else {
@@ -309,7 +309,7 @@ pub fn ai_key_set(
 pub fn ai_key_clear(state: State<'_, AiState>, provider: ProviderId) -> Result<(), String> {
     state.secrets.delete(provider).map_err(|e| e.to_string())
 }
-fn selected_config(state: &AiState) -> Result<ClientConfig, String> {
+pub(crate) fn selected_config(state: &AiState) -> Result<ClientConfig, String> {
     let s = AiSettings::load(&state.settings_path).map_err(|e| e.to_string())?;
     let provider = s
         .provider

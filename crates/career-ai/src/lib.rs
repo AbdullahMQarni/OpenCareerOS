@@ -88,6 +88,79 @@ pub struct ModelInfo {
 pub trait LlmClient: Send + Sync {
     fn complete(&self, req: &ChatRequest) -> Result<ChatResponse, AiError>;
     fn list_models(&self) -> Result<Vec<ModelInfo>, AiError>;
+    fn complete_with_tools(
+        &self,
+        _turns: &[TurnMsg],
+        _tools: &[ToolSpec],
+        _opts: &ToolOptions,
+    ) -> Result<ToolTurn, AiError> {
+        Err(AiError::Unsupported)
+    }
+    fn supports_tools(&self) -> Result<bool, AiError> {
+        Ok(false)
+    }
+}
+
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ToolCall {
+    pub call_id: String,
+    pub name: String,
+    pub arguments: serde_json::Value,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "kind", rename_all = "snake_case")]
+pub enum ToolContent {
+    Text { text: String },
+    Call(ToolCall),
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+#[serde(tag = "role", rename_all = "lowercase")]
+pub enum TurnMsg {
+    System {
+        text: String,
+    },
+    User {
+        text: String,
+    },
+    Assistant {
+        content: Vec<ToolContent>,
+        continuation: Option<serde_json::Value>,
+    },
+    Tool {
+        call_id: String,
+        text: String,
+    },
+}
+#[derive(Clone, Debug)]
+pub struct ToolSpec {
+    pub name: String,
+    pub description: String,
+    pub input_schema: serde_json::Value,
+}
+#[derive(Clone, Debug)]
+pub struct ToolOptions {
+    pub max_tokens: u32,
+    pub timeout: std::time::Duration,
+}
+impl Default for ToolOptions {
+    fn default() -> Self {
+        Self {
+            max_tokens: 4096,
+            timeout: std::time::Duration::from_secs(60),
+        }
+    }
+}
+#[derive(Clone, Debug, Default, Serialize, Deserialize, PartialEq)]
+pub struct TokenUsage {
+    pub input_tokens: Option<u64>,
+    pub output_tokens: Option<u64>,
+}
+#[derive(Clone, Debug, Serialize, Deserialize, PartialEq)]
+pub struct ToolTurn {
+    pub content: Vec<ToolContent>,
+    pub finish_reason: Option<String>,
+    pub usage: TokenUsage,
+    pub continuation: Option<serde_json::Value>,
 }
 pub struct ClientConfig {
     pub provider: ProviderId,

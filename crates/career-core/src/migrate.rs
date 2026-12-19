@@ -167,5 +167,7 @@ pub fn migrations() -> Migrations<'static> {
         M::up(MIGRATION_SQL),
         // v2: per-CV page layout knobs (font size, spacing, margins…), JSON object.
         M::up("ALTER TABLE cv_versions ADD COLUMN layout_json TEXT NOT NULL DEFAULT '{}';"),
+        M::up("ALTER TABLE applications ADD COLUMN revision INTEGER NOT NULL DEFAULT 1;
+CREATE TABLE agent_actions (id TEXT PRIMARY KEY NOT NULL, at TEXT NOT NULL, tool TEXT NOT NULL, label TEXT NOT NULL, summary TEXT NOT NULL, args_json TEXT NOT NULL, result_json TEXT NOT NULL, undo_json TEXT, source TEXT NOT NULL, undone_at TEXT);"),
     ])
 }

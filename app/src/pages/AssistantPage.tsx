@@ -14,19 +14,30 @@ import {
 import type { ReactNode } from "react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useTranslation } from "react-i18next";
+import {
+  type ConfirmationUiState,
+  confirmationToDecisions,
+  initConfirmationState,
+  reduceTurnToSegment,
+  type TurnSegmentView,
+} from "../agent";
 import { invokeErrorMessage } from "../aiCard";
 import {
+  type AgentAction,
+  type AgentTurn,
   type AiProviderInfo,
   type AiSettings,
-  aiChat,
+  agentActions,
+  agentCancel,
+  agentDecide,
+  agentSend,
+  agentUndo,
   aiContextPreview,
   aiProviders,
   aiSettingsGet,
-  type ChatMessage,
   type ContextPreview,
 } from "../api";
 import {
-  appendUserTurn,
   CHAT_MAX_CONTENT_CHARS,
   type ContextMode,
   isAiConfigurationReady,
@@ -34,7 +45,6 @@ import {
   resolveDisclosureHost,
   shouldShowCharCounter,
   trimComposerDraft,
-  validateMessageListForChat,
   validateUserMessageContent,
 } from "../assistant";
 import { ConfirmModal } from "../components/ConfirmModal";
@@ -42,8 +52,14 @@ import { EmptyState } from "../components/EmptyState";
 import { Hero } from "../components/Hero";
 import { formatNumber } from "../format";
 import { resolveLanguage } from "../language";
-import { RichMessage } from "../richOutput/RichMessage";
 import type { ActionPage } from "../richOutput/schema";
+import {
+  AgentActionsLog,
+  AgentConfirmationPanel,
+  AgentSegmentBlock,
+  ConfirmationLiveAnnouncer,
+  useFocusFirstApprove,
+} from "./agentDisplay";
 
 export interface AssistantPageProps {
   greetingLine: string;
@@ -63,26 +79,21 @@ const modalSurface = {
 } as const;
 
 const SUGGESTED_PROMPT_KEYS = [
-  "assistantPage.promptSummarize",
-  "assistantPage.promptBullets",
-  "assistantPage.promptSkillsGap",
-  "assistantPage.promptRichTable",
-  "assistantPage.promptRichChart",
+  "assistantPage.promptLastApplication",
+  "assistantPage.promptAddApplication",
+  "assistantPage.promptMarkInterview",
+  "assistantPage.promptDataAnalystSkills",
 ] as const;
 
-interface UiChatMessage extends ChatMessage {
-  id: string;
-}
+type ChatEntry =
+  | { kind: "user"; id: string; text: string }
+  | { kind: "segment"; id: string; segment: TurnSegmentView };
 
-function newUiMessage(
-  role: ChatMessage["role"],
-  content: string,
-): UiChatMessage {
-  return { id: crypto.randomUUID(), role, content };
-}
-
-function toWireMessages(messages: UiChatMessage[]): ChatMessage[] {
-  return messages.map(({ role, content }) => ({ role, content }));
+interface PendingConfirmation {
+  sessionId: string;
+  pending: TurnSegmentView["pending"];
+  ui: ConfirmationUiState;
+  segmentId: string;
 }
 
 export function AssistantPage({
@@ -98,12 +109,29 @@ export function AssistantPage({
   const [settings, setSettings] = useState<AiSettings | null>(null);
   const [providers, setProviders] = useState<AiProviderInfo[]>([]);
 
-  const [messages, setMessages] = useState<UiChatMessage[]>([]);
+  const [sessionId, setSessionId] = useState<string | null>(null);
+  const [entries, setEntries] = useState<ChatEntry[]>([]);
   const [composer, setComposer] = useState("");
   const [contextMode, setContextMode] = useState<ContextMode>("none");
   const [busy, setBusy] = useState(false);
-  const [chatError, setChatError] = useState<string | null>(null);
+  const [elapsedSec, setElapsedSec] = useState(0);
+  const [turnError, setTurnError] = useState<string | null>(null);
   const [replyHost, setReplyHost] = useState<string | null>(null);
+  const [confirmation, setConfirmation] = useState<PendingConfirmation | null>(
+    null,
+  );
+  const [retryPayload, setRetryPayload] = useState<{
+    message: string;
+    sessionId: string | null;
+  } | null>(null);
+
+  const [actionLog, setActionLog] = useState<AgentAction[]>([]);
+  const [actionsOpen, setActionsOpen] = useState(true);
+  const [actionUndoBusy, setActionUndoBusy] = useState<string | null>(null);
+  const [undoneActionIds, setUndoneActionIds] = useState<Set<string>>(
+    () => new Set(),
+  );
+  const [undoFlash, setUndoFlash] = useState<Record<string, string>>({});
 
   const [previewOpen, setPreviewOpen] = useState(false);
   const [previewLoading, setPreviewLoading] = useState(false);
@@ -114,6 +142,8 @@ export function AssistantPage({
 
   const logEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
+  const inflightRef = useRef(0);
+  const firstApproveRef = useRef<HTMLButtonElement>(null);
 
   const aiReady = useMemo(
     () => settings !== null && isAiConfigurationReady(settings, providers),
@@ -125,6 +155,20 @@ export function AssistantPage({
       settings ? resolveDisclosureHost(settings, providers, replyHost) : "—",
     [settings, providers, replyHost],
   );
+
+  const hasUserMessages = entries.some((e) => e.kind === "user");
+  const confirmationActive = confirmation !== null;
+
+  useFocusFirstApprove(confirmationActive, firstApproveRef);
+
+  const refreshActionLog = useCallback(async () => {
+    try {
+      const list = await agentActions(20);
+      setActionLog(list);
+    } catch {
+      setActionLog([]);
+    }
+  }, []);
 
   const loadSettings = useCallback(async () => {
     setSettingsLoading(true);
@@ -147,68 +191,159 @@ export function AssistantPage({
     void loadSettings();
   }, [loadSettings]);
 
-  const logScrollKey = messages.length + (busy ? 0.5 : 0);
-  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on new messages or thinking state
+  useEffect(() => {
+    if (aiReady) void refreshActionLog();
+  }, [aiReady, refreshActionLog]);
+
+  const logScrollKey =
+    entries.length + (busy ? 0.5 : 0) + (confirmation ? 0.25 : 0);
+  // biome-ignore lint/correctness/useExhaustiveDependencies: scroll on new content
   useEffect(() => {
     logEndRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
   }, [logScrollKey]);
 
-  const composerLen = composer.length;
+  useEffect(() => {
+    if (!busy) {
+      setElapsedSec(0);
+      return;
+    }
+    const start = Date.now();
+    const id = window.setInterval(() => {
+      setElapsedSec(Math.floor((Date.now() - start) / 1000));
+    }, 1000);
+    return () => window.clearInterval(id);
+  }, [busy]);
 
-  const runChat = useCallback(
-    async (nextMessages: ChatMessage[]) => {
-      const listError = validateMessageListForChat(nextMessages);
-      if (listError) {
-        setChatError(t(`assistantPage.validation.${listError}`));
-        return;
+  const ingestTurn = useCallback((turn: AgentTurn) => {
+    setSessionId(turn.session_id);
+    setReplyHost(turn.host);
+    const segment = reduceTurnToSegment(turn);
+    const segmentId = crypto.randomUUID();
+    setEntries((prev) => [
+      ...prev,
+      { kind: "segment", id: segmentId, segment },
+    ]);
+
+    if (turn.status === "needs_confirmation" && turn.pending.length > 0) {
+      setConfirmation({
+        sessionId: turn.session_id,
+        pending: turn.pending,
+        ui: initConfirmationState(turn.pending),
+        segmentId,
+      });
+      setTurnError(null);
+    } else {
+      setConfirmation(null);
+      if (turn.status === "error" && turn.error) {
+        setTurnError(turn.error);
+      } else {
+        setTurnError(null);
       }
+    }
+  }, []);
+
+  const runAgentSend = useCallback(
+    async (message: string, forSessionId: string | null) => {
+      const ticket = ++inflightRef.current;
       setBusy(true);
-      setChatError(null);
+      setTurnError(null);
+      setRetryPayload({ message, sessionId: forSessionId });
       try {
-        const result = await aiChat(nextMessages, contextMode);
-        setReplyHost(result.host);
-        setMessages((prev) => [
-          ...prev,
-          newUiMessage("assistant", result.reply),
-        ]);
+        const turn = await agentSend(forSessionId, message, contextMode);
+        if (ticket !== inflightRef.current) return;
+        ingestTurn(turn);
+        await refreshActionLog();
       } catch (err) {
-        const message = invokeErrorMessage(err);
-        setChatError(t("assistantPage.chatError", { message }));
+        if (ticket !== inflightRef.current) return;
+        const msg = invokeErrorMessage(err);
+        setTurnError(msg);
       } finally {
-        setBusy(false);
+        if (ticket === inflightRef.current) setBusy(false);
       }
     },
-    [contextMode, t],
+    [contextMode, ingestTurn, refreshActionLog],
   );
 
   const handleSend = useCallback(() => {
-    if (busy || !aiReady) return;
+    if (busy || !aiReady || confirmationActive) return;
     const draft = trimComposerDraft(composer);
     const contentError = validateUserMessageContent(draft);
     if (contentError) {
-      setChatError(t(`assistantPage.validation.${contentError}`));
+      setTurnError(t(`assistantPage.validation.${contentError}`));
       return;
     }
-    const wireNext = appendUserTurn(toWireMessages(messages), draft);
-    const lastUser = wireNext[wireNext.length - 1];
-    if (lastUser && wireNext.length > messages.length) {
-      const uiNext: UiChatMessage[] = [
-        ...messages,
-        newUiMessage("user", lastUser.content),
-      ];
-      setMessages(uiNext);
-      setComposer("");
-      setChatError(null);
-      void runChat(wireNext);
-    }
-  }, [aiReady, busy, composer, messages, runChat, t]);
+    setEntries((prev) => [
+      ...prev,
+      { kind: "user", id: crypto.randomUUID(), text: draft.trim() },
+    ]);
+    setComposer("");
+    setTurnError(null);
+    void runAgentSend(draft.trim(), sessionId);
+  }, [aiReady, busy, composer, confirmationActive, runAgentSend, sessionId, t]);
 
   const handleRetry = useCallback(() => {
-    if (busy || messages.length === 0) return;
-    const last = messages[messages.length - 1];
-    if (last?.role !== "user") return;
-    void runChat(toWireMessages(messages));
-  }, [busy, messages, runChat]);
+    if (busy || !retryPayload) return;
+    void runAgentSend(retryPayload.message, retryPayload.sessionId);
+  }, [busy, retryPayload, runAgentSend]);
+
+  const handleCancelRun = useCallback(async () => {
+    inflightRef.current += 1;
+    if (sessionId) {
+      try {
+        await agentCancel(sessionId);
+      } catch {
+        // Best-effort cancel.
+      }
+    }
+    setBusy(false);
+    setTurnError(t("assistantPage.agent.cancelled"));
+  }, [sessionId, t]);
+
+  const submitConfirmation = useCallback(async () => {
+    if (!confirmation || busy) return;
+    const decisions = confirmationToDecisions(
+      confirmation.pending,
+      confirmation.ui,
+    );
+    if (!decisions) return;
+    const ticket = ++inflightRef.current;
+    setBusy(true);
+    setTurnError(null);
+    try {
+      const turn = await agentDecide(confirmation.sessionId, decisions);
+      if (ticket !== inflightRef.current) return;
+      setConfirmation(null);
+      ingestTurn(turn);
+      await refreshActionLog();
+    } catch (err) {
+      if (ticket !== inflightRef.current) return;
+      setTurnError(invokeErrorMessage(err));
+    } finally {
+      if (ticket === inflightRef.current) setBusy(false);
+    }
+  }, [busy, confirmation, ingestTurn, refreshActionLog]);
+
+  const handleUndo = useCallback(
+    async (actionId: string) => {
+      setActionUndoBusy(actionId);
+      try {
+        const result = await agentUndo(actionId);
+        setUndoFlash((prev) => ({ ...prev, [actionId]: result.message }));
+        if (result.ok) {
+          setUndoneActionIds((prev) => new Set(prev).add(actionId));
+        }
+        await refreshActionLog();
+      } catch (err) {
+        setUndoFlash((prev) => ({
+          ...prev,
+          [actionId]: invokeErrorMessage(err),
+        }));
+      } finally {
+        setActionUndoBusy(null);
+      }
+    },
+    [refreshActionLog],
+  );
 
   const handleComposerKeyDown = (
     event: React.KeyboardEvent<HTMLTextAreaElement>,
@@ -238,31 +373,57 @@ export function AssistantPage({
     }
   };
 
-  const copyAssistantMessage = async (text: string) => {
+  const copyAssistantText = async (text: string) => {
     try {
       await navigator.clipboard.writeText(text);
     } catch {
-      // Clipboard may be unavailable; avoid logging content.
+      // Clipboard may be unavailable.
     }
   };
 
-  const clearConversation = () => {
-    setMessages([]);
+  const clearConversation = async () => {
+    if (sessionId) {
+      try {
+        await agentCancel(sessionId);
+      } catch {
+        // ignore
+      }
+    }
+    setSessionId(null);
+    setEntries([]);
     setComposer("");
-    setChatError(null);
+    setTurnError(null);
+    setConfirmation(null);
+    setRetryPayload(null);
     setNewChatConfirmOpen(false);
+    void refreshActionLog();
   };
 
   const requestNewChat = () => {
-    if (messages.length === 0) {
-      clearConversation();
+    if (!hasUserMessages && entries.length === 0) {
+      void clearConversation();
       return;
     }
     setNewChatConfirmOpen(true);
   };
 
+  const workingStep = useMemo(() => {
+    if (!busy) return null;
+    for (let i = entries.length - 1; i >= 0; i -= 1) {
+      const entry = entries[i];
+      if (entry?.kind === "segment") {
+        return entry.segment.steps.length + 1;
+      }
+    }
+    return 1;
+  }, [busy, entries]);
+
+  const composerLen = composer.length;
+  const composerDisabled = busy || confirmationActive;
   const sendDisabled =
-    busy || isComposerEmpty(composer) || composerLen > CHAT_MAX_CONTENT_CHARS;
+    composerDisabled ||
+    isComposerEmpty(composer) ||
+    composerLen > CHAT_MAX_CONTENT_CHARS;
 
   if (settingsLoading) {
     return (
@@ -311,7 +472,7 @@ export function AssistantPage({
           { value: "profile", label: t("assistantPage.contextProfile") },
           { value: "all", label: t("assistantPage.contextAll") },
         ]}
-        disabled={busy}
+        disabled={composerDisabled}
         fullWidth
       />
       <Button
@@ -320,7 +481,7 @@ export function AssistantPage({
         variant="default"
         size="xs"
         onClick={() => void openPreview()}
-        disabled={busy}
+        disabled={composerDisabled}
       >
         {t("assistantPage.previewButton")}
       </Button>
@@ -329,7 +490,15 @@ export function AssistantPage({
           {t("assistantPage.contextNotice", { host: disclosureHost })}
         </Text>
       )}
-      {messages.length === 0 && !busy && (
+      <AgentActionsLog
+        actions={actionLog}
+        t={t}
+        onUndo={(id) => void handleUndo(id)}
+        undoBusyId={actionUndoBusy}
+        opened={actionsOpen}
+        onToggle={() => setActionsOpen((o) => !o)}
+      />
+      {!hasUserMessages && !busy && (
         <Stack gap="sm" align="flex-start" mt="xs">
           <Text size="sm" c="var(--ocos-text-muted)">
             {t("assistantPage.emptyHint")}
@@ -362,6 +531,13 @@ export function AssistantPage({
 
   return (
     <Stack gap="xl" className="ocos-page ocos-page--fill">
+      <ConfirmationLiveAnnouncer
+        message={
+          confirmationActive
+            ? t("assistantPage.agent.confirmationNeeded")
+            : null
+        }
+      />
       <Hero
         greetingLine={greetingLine}
         headline={t("assistantPage.headline")}
@@ -394,23 +570,16 @@ export function AssistantPage({
               className="ocos-assistant-log"
             >
               <Stack gap="sm">
-                {messages.map((message) => {
-                  const isUser = message.role === "user";
-                  return (
-                    <Group
-                      key={message.id}
-                      justify={isUser ? "flex-end" : "flex-start"}
-                      align="flex-start"
-                      wrap="nowrap"
-                    >
-                      <Box
-                        className={
-                          isUser
-                            ? "ocos-chat-bubble ocos-chat-bubble--user"
-                            : "ocos-chat-bubble ocos-chat-bubble--assistant"
-                        }
+                {entries.map((entry) => {
+                  if (entry.kind === "user") {
+                    return (
+                      <Group
+                        key={entry.id}
+                        justify="flex-end"
+                        align="flex-start"
+                        wrap="nowrap"
                       >
-                        {isUser ? (
+                        <Box className="ocos-chat-bubble ocos-chat-bubble--user">
                           <Text
                             component="div"
                             size="sm"
@@ -420,46 +589,90 @@ export function AssistantPage({
                               overflowWrap: "anywhere",
                             }}
                           >
-                            {message.content}
+                            {entry.text}
                           </Text>
-                        ) : (
-                          <RichMessage
-                            text={message.content}
-                            onNavigate={onNavigate}
-                          />
-                        )}
-                        {!isUser && (
+                        </Box>
+                      </Group>
+                    );
+                  }
+                  const showConfirm =
+                    confirmation?.segmentId === entry.id &&
+                    confirmation.pending.length > 0;
+                  return (
+                    <Group
+                      key={entry.id}
+                      justify="flex-start"
+                      align="flex-start"
+                      wrap="nowrap"
+                    >
+                      <Box style={{ maxWidth: "min(100%, 900px)", flex: 1 }}>
+                        <AgentSegmentBlock
+                          segment={entry.segment}
+                          t={t}
+                          onNavigate={onNavigate}
+                          onUndoTool={(id) => void handleUndo(id)}
+                          undoneActionIds={undoneActionIds}
+                          undoFlash={undoFlash}
+                        />
+                        {entry.segment.reply ? (
                           <Group justify="flex-end" mt={6}>
                             <Button
                               type="button"
                               variant="subtle"
                               size="compact-xs"
-                              onClick={() =>
-                                void copyAssistantMessage(message.content)
-                              }
+                              onClick={() => {
+                                const text = entry.segment.reply;
+                                if (text) void copyAssistantText(text);
+                              }}
                             >
                               {t("assistantPage.copy")}
                             </Button>
                           </Group>
-                        )}
+                        ) : null}
+                        {showConfirm && confirmation ? (
+                          <Box mt="md">
+                            <AgentConfirmationPanel
+                              pending={confirmation.pending}
+                              state={confirmation.ui}
+                              t={t}
+                              firstApproveRef={firstApproveRef}
+                              submitBusy={busy}
+                              onChangeState={(ui) =>
+                                setConfirmation((c) => (c ? { ...c, ui } : c))
+                              }
+                              onSubmit={() => void submitConfirmation()}
+                            />
+                          </Box>
+                        ) : null}
                       </Box>
                     </Group>
                   );
                 })}
 
                 {busy && (
-                  <Group gap="sm" role="status">
+                  <Group gap="sm" role="status" wrap="wrap">
                     <Loader size="sm" />
                     <Text size="sm" c="var(--ocos-text-muted)">
-                      {t("assistantPage.thinking")}
+                      {t("assistantPage.agent.working", {
+                        step: formatNumber(workingStep ?? 1, language),
+                        seconds: formatNumber(elapsedSec, language),
+                      })}
                     </Text>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="compact-xs"
+                      onClick={() => void handleCancelRun()}
+                    >
+                      {t("assistantPage.agent.cancelRun")}
+                    </Button>
                   </Group>
                 )}
                 <div ref={logEndRef} />
               </Stack>
             </Box>
 
-            {chatError && (
+            {turnError && (
               <Alert
                 color="red"
                 variant="light"
@@ -477,21 +690,20 @@ export function AssistantPage({
                   wrap="wrap"
                   gap="sm"
                 >
-                  <Text size="sm" style={{ flex: 1 }}>
-                    {chatError}
+                  <Text size="sm" style={{ flex: 1 }} dir="auto">
+                    {turnError}
                   </Text>
-                  {messages.length > 0 &&
-                    messages[messages.length - 1]?.role === "user" && (
-                      <Button
-                        type="button"
-                        variant="outline"
-                        size="xs"
-                        onClick={handleRetry}
-                        disabled={busy}
-                      >
-                        {t("assistantPage.retry")}
-                      </Button>
-                    )}
+                  {retryPayload ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="xs"
+                      onClick={handleRetry}
+                      disabled={busy}
+                    >
+                      {t("assistantPage.retry")}
+                    </Button>
+                  ) : null}
                 </Group>
               </Alert>
             )}
@@ -503,6 +715,11 @@ export function AssistantPage({
             <Textarea
               ref={composerRef}
               label={t("assistantPage.composerLabel")}
+              placeholder={
+                confirmationActive
+                  ? t("assistantPage.agent.waitingDecision")
+                  : undefined
+              }
               value={composer}
               onChange={(e) =>
                 setComposer(trimComposerDraft(e.currentTarget.value))
@@ -512,7 +729,7 @@ export function AssistantPage({
               autosize
               minRows={3}
               maxRows={10}
-              disabled={busy}
+              disabled={composerDisabled}
               maxLength={CHAT_MAX_CONTENT_CHARS}
             />
             {shouldShowCharCounter(composerLen) && (
@@ -528,7 +745,7 @@ export function AssistantPage({
                 type="button"
                 onClick={handleSend}
                 disabled={sendDisabled}
-                loading={busy}
+                loading={busy && !confirmationActive}
               >
                 {t("assistantPage.send")}
               </Button>
@@ -598,7 +815,7 @@ export function AssistantPage({
         body={t("assistantPage.newChatConfirmBody")}
         confirmLabel={t("assistantPage.newChatConfirmAction")}
         cancelLabel={t("assistantPage.newChatCancel")}
-        onConfirm={clearConversation}
+        onConfirm={() => void clearConversation()}
         onClose={() => setNewChatConfirmOpen(false)}
       />
     </Stack>

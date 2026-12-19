@@ -1,7 +1,9 @@
 //! OpenCareerOS domain core: facts, CV overrides, and application snapshots.
 
+mod agent;
 pub mod archive;
 mod backup;
+pub use agent::AgentAction;
 pub mod context;
 mod db;
 mod error;

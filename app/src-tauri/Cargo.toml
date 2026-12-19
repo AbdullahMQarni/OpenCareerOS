@@ -19,6 +19,7 @@ serde = { version = "1", features = ["derive"] }
 tauri = { version = "~2.13.0", features = [] }
 career-pdf = { path = "../../crates/career-pdf" }
 career-ai = { path = "../../crates/career-ai" }
+career-tools = { path = "../../crates/career-tools" }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tauri-plugin-dialog = "~2"

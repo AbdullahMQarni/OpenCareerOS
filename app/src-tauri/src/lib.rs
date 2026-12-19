@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+mod agent;
 mod ai;
 mod cv_document;
 
@@ -15,7 +16,7 @@ use tauri::{Manager, State};
 use tauri_plugin_dialog::DialogExt;
 
 struct DbState {
-    db: Mutex<Db>,
+    db: std::sync::Arc<Mutex<Db>>,
     path: PathBuf,
     /// User `.typ` templates; scanned on every list/render so new files show up without a restart.
     templates_dir: PathBuf,
@@ -626,12 +627,13 @@ pub fn run() {
             let directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&directory)?;
             app.manage(ai::AiState::new(directory.clone()));
+            app.manage(agent::AgentState::default());
             let path = directory.join("opencareeros.db");
             let db = career_core::open(&path)?;
             let templates_dir = directory.join("templates");
             std::fs::create_dir_all(&templates_dir)?;
             app.manage(DbState {
-                db: Mutex::new(db),
+                db: std::sync::Arc::new(Mutex::new(db)),
                 path,
                 templates_dir,
             });
@@ -647,6 +649,11 @@ pub fn run() {
             ai::ai_test,
             ai::ai_context_preview,
             ai::ai_chat,
+            agent::agent_send,
+            agent::agent_decide,
+            agent::agent_cancel,
+            agent::agent_actions,
+            agent::agent_undo,
             app_info,
             kb_list,
             kb_create,
