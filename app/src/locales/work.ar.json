@@ -361,7 +361,9 @@
         "followThrough": "ساعدني في متابعة طلبات التوظيف الأخيرة.",
         "prepare": "ساعدني على التحضير لمقابلة قادمة باستخدام خبرتي المسجّلة.",
         "capture": "اطرح عليّ أسئلة مقابلة عن عملي لنلتقط أي حقائق ناقصة."
-      }
+      },
+      "moreSkills": "مهارات أخرى",
+      "userSkillStarter": "شغّل مهارة {{name}}."
     },
     "truthReminder": "يُطلب من المساعد الاعتماد على حقائقك المسجّلة فقط، لكن تحقّق من كل ادّعاء قبل استخدامه.",
     "rich": {
@@ -382,5 +384,26 @@
       "contentTooLong": "إحدى الرسائل في المحادثة تتجاوز الحد المسموح.",
       "lastMustBeUser": "يجب أن تكون آخر رسالة منك."
     }
+  },
+  "agent": {
+    "list_applications": "عرض الطلبات",
+    "get_application": "جلب طلب",
+    "search_facts": "البحث في الحقائق",
+    "create_application": "إنشاء طلب",
+    "update_application_status": "تحديث حالة الطلب",
+    "remember": "حفظ في الذاكرة",
+    "propose_skill": "اقتراح مهارة",
+    "undo": "تراجع",
+    "get_fact": "جلب حقيقة",
+    "propose_fact": "اقتراح حقيقة",
+    "list_cvs": "عرض السير الذاتية",
+    "get_cv": "جلب سيرة ذاتية",
+    "application_stats": "إحصاءات الطلبات",
+    "create_cv_draft": "إنشاء مسودة سيرة",
+    "link_cv_to_application": "ربط السيرة بالطلب",
+    "add_application_note": "إضافة ملاحظة للطلب",
+    "open_page": "فتح صفحة",
+    "preview_cv": "معاينة السيرة",
+    "unknown": "أداة غير معروفة"
   }
 }

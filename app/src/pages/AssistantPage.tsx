@@ -4,6 +4,7 @@ import {
   Button,
   Group,
   Loader,
+  Menu,
   Modal,
   SegmentedControl,
   Stack,
@@ -37,6 +38,8 @@ import {
   aiSettingsGet,
   type ContextPreview,
   memoryDelete,
+  type PlaybookInfo,
+  playbooksList,
 } from "../api";
 import {
   CHAT_MAX_CONTENT_CHARS,
@@ -172,6 +175,7 @@ export function AssistantPage({
   const [newChatConfirmOpen, setNewChatConfirmOpen] = useState(false);
   const [applyModalOpen, setApplyModalOpen] = useState(false);
   const [jobAdDraft, setJobAdDraft] = useState("");
+  const [userSkills, setUserSkills] = useState<PlaybookInfo[]>([]);
 
   const logEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
@@ -224,6 +228,25 @@ export function AssistantPage({
   useEffect(() => {
     void loadSettings();
   }, [loadSettings]);
+
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const result = await playbooksList();
+        if (cancelled) return;
+        const activeUser = result.playbooks
+          .filter((p) => p.source === "user")
+          .sort((a, b) => a.name.localeCompare(b.name));
+        setUserSkills(activeUser);
+      } catch {
+        if (!cancelled) setUserSkills([]);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     if (aiReady) void refreshActionLog();
@@ -646,6 +669,39 @@ export function AssistantPage({
               {t(chip.labelKey)}
             </Button>
           ))}
+          {userSkills.length > 0 ? (
+            <Menu position="bottom-start" withinPortal>
+              <Menu.Target>
+                <Button
+                  type="button"
+                  className="ocos-assistant-prompt-chip"
+                  variant="outline"
+                  size="xs"
+                  radius="xl"
+                  disabled={composerDisabled}
+                >
+                  {t("assistantPage.playbooks.moreSkills")}
+                </Button>
+              </Menu.Target>
+              <Menu.Dropdown>
+                {userSkills.map((skill) => (
+                  <Menu.Item
+                    key={skill.name}
+                    onClick={() => {
+                      const message =
+                        skill.description.trim() ||
+                        t("assistantPage.playbooks.userSkillStarter", {
+                          name: skill.name,
+                        });
+                      startPlaybookTurn(skill.name, message);
+                    }}
+                  >
+                    {skill.name}
+                  </Menu.Item>
+                ))}
+              </Menu.Dropdown>
+            </Menu>
+          ) : null}
         </div>
       </Stack>
       <Text size="xs" c="var(--ocos-text-muted)">

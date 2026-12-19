@@ -361,7 +361,9 @@
         "followThrough": "Help me follow up on my recent applications.",
         "prepare": "Help me prepare for an upcoming interview using my recorded experience.",
         "capture": "Ask me interview-style questions about my work so we can capture any missing facts."
-      }
+      },
+      "moreSkills": "More skills",
+      "userSkillStarter": "Run the {{name}} skill."
     },
     "truthReminder": "The assistant is told to use only your recorded facts, but check every claim before using it.",
     "rich": {
@@ -382,5 +384,26 @@
       "contentTooLong": "A message in this conversation exceeds the limit.",
       "lastMustBeUser": "The last message must be from you."
     }
+  },
+  "agent": {
+    "list_applications": "List applications",
+    "get_application": "Get application",
+    "search_facts": "Search facts",
+    "create_application": "Create application",
+    "update_application_status": "Update application status",
+    "remember": "Save to memory",
+    "propose_skill": "Propose skill",
+    "undo": "Undo",
+    "get_fact": "Get fact",
+    "propose_fact": "Propose fact",
+    "list_cvs": "List CVs",
+    "get_cv": "Get CV",
+    "application_stats": "Application stats",
+    "create_cv_draft": "Create CV draft",
+    "link_cv_to_application": "Link CV to application",
+    "add_application_note": "Add application note",
+    "open_page": "Open page",
+    "preview_cv": "Preview CV",
+    "unknown": "Unknown tool"
   }
 }
