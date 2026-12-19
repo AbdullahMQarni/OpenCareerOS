@@ -1,5 +1,5 @@
 use crate::{
-    http::{models, parse_error, Http},
+    http::{answer_text, models, parse_error, Http},
     *,
 };
 use serde_json::json;
@@ -52,7 +52,7 @@ impl LlmClient for Client {
             return Err(parse_error());
         }
         Ok(ChatResponse {
-            text,
+            text: answer_text(&text, v["stop_reason"].as_str())?,
             model: v["model"].as_str().unwrap_or(&self.0.cfg.model).into(),
         })
     }

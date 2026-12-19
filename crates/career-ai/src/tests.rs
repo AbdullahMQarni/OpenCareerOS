@@ -767,3 +767,59 @@ fn unexpected_response_shape_redacted() {
         assert!(!format!("{e} {e:?}").contains(KEY));
     }
 }
+
+#[test]
+fn answer_text_strips_reasoning_and_rejects_empty() {
+    use crate::http::answer_text;
+    assert_eq!(
+        answer_text("<think>plan</think>Hello", None).unwrap(),
+        "Hello"
+    );
+    assert_eq!(
+        answer_text("A<think>x</think> B<think>y</think>", None).unwrap(),
+        "A B"
+    );
+    assert_eq!(answer_text("  ok \n", None).unwrap(), "ok");
+    // Unclosed reasoning (cut off) leaves nothing to show.
+    let e = answer_text("<think>still thinking", Some("length")).unwrap_err();
+    assert!(e.to_string().contains("finish reason: length"));
+    assert!(answer_text("", None).is_err());
+    assert!(answer_text("   ", Some("stop")).is_err());
+}
+
+#[test]
+fn empty_answers_are_errors_on_every_adapter() {
+    let cases = [
+        (
+            ProviderId::Local,
+            json!({"model":"m","choices":[{"message":{"content":""},"finish_reason":"length"}]}),
+        ),
+        (
+            ProviderId::Local,
+            json!({"model":"m","choices":[{"message":{"content":null,"reasoning_content":"thoughts"},"finish_reason":"length"}]}),
+        ),
+        (
+            ProviderId::Anthropic,
+            json!({"model":"m","content":[{"type":"text","text":""}],"stop_reason":"max_tokens"}),
+        ),
+        (
+            ProviderId::Gemini,
+            json!({"modelVersion":"m","candidates":[{"content":{"parts":[{"text":""}]},"finishReason":"MAX_TOKENS"}]}),
+        ),
+    ];
+    for (p, response) in cases {
+        let (err, ..) = exchange(p, response, |c| c.complete(&request(false)).unwrap_err());
+        assert!(err.to_string().contains("empty answer"), "{p:?}: {err}");
+        assert!(!err.to_string().contains(KEY));
+    }
+}
+
+#[test]
+fn content_parts_array_is_accepted() {
+    let (res, ..) = exchange(
+        ProviderId::Local,
+        json!({"model":"m","choices":[{"message":{"content":[{"type":"text","text":"Hel"},{"type":"text","text":"lo"}]}}]}),
+        |c| c.complete(&request(false)).unwrap(),
+    );
+    assert_eq!(res.text, "Hello");
+}

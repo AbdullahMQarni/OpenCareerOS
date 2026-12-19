@@ -80,7 +80,7 @@ fn chat_request(
         history: messages,
         user,
         system: Some(system_prompt(mode, context)),
-        max_tokens: 1500,
+        max_tokens: 4096,
         temperature: None,
         json: false,
     })
@@ -615,7 +615,7 @@ mod tests {
         let result = tauri::async_runtime::block_on(chat(&state, &db, messages, mode));
         let body = server.join().unwrap();
         assert_eq!(body["model"], "saved-model");
-        assert_eq!(body["max_tokens"], 1500);
+        assert_eq!(body["max_tokens"], 4096);
         assert_eq!(
             body["messages"],
             serde_json::json!([

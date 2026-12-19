@@ -142,3 +142,32 @@ pub(crate) fn models(v: &Value, label: &str) -> Result<Vec<crate::ModelInfo>, Ai
         })
         .collect()
 }
+
+/// Final assistant text: reasoning (`<think>…</think>`) is removed and an empty answer is an
+/// error with a hint (reasoning models can spend the whole token budget thinking).
+pub(crate) fn answer_text(raw: &str, finish: Option<&str>) -> Result<String, AiError> {
+    let mut out = String::new();
+    let mut rest = raw;
+    while let Some(start) = rest.find("<think>") {
+        out.push_str(&rest[..start]);
+        match rest[start..].find("</think>") {
+            Some(end) => rest = &rest[start + end + "</think>".len()..],
+            None => {
+                rest = "";
+                break;
+            }
+        }
+    }
+    out.push_str(rest);
+    let out = out.trim();
+    if out.is_empty() {
+        let why = match finish {
+            Some(f) if !f.is_empty() => format!(" (finish reason: {f})"),
+            _ => String::new(),
+        };
+        return Err(AiError::Parse(format!(
+            "The model returned an empty answer{why}. A reasoning model may have used its whole token budget thinking; try a non-reasoning model or ask again."
+        )));
+    }
+    Ok(out.to_owned())
+}

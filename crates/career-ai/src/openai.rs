@@ -1,8 +1,8 @@
 use crate::{
-    http::{models, parse_error, Http},
+    http::{answer_text, models, parse_error, Http},
     *,
 };
-use serde_json::json;
+use serde_json::{json, Value};
 pub(crate) struct Client(pub Http);
 impl LlmClient for Client {
     fn complete(&self, r: &ChatRequest) -> Result<ChatResponse, AiError> {
@@ -24,11 +24,16 @@ impl LlmClient for Client {
             b["response_format"] = json!({"type":"json_object"});
         }
         let v = self.0.send("/chat/completions", Some(b))?;
+        let choice = &v["choices"][0];
+        let raw = match &choice["message"]["content"] {
+            Value::String(s) => s.clone(),
+            // Some servers return content parts: [{"type":"text","text":"…"}].
+            Value::Array(parts) => parts.iter().filter_map(|p| p["text"].as_str()).collect(),
+            Value::Null => String::new(),
+            _ => return Err(parse_error()),
+        };
         Ok(ChatResponse {
-            text: v["choices"][0]["message"]["content"]
-                .as_str()
-                .ok_or_else(parse_error)?
-                .into(),
+            text: answer_text(&raw, choice["finish_reason"].as_str())?,
             model: v["model"].as_str().unwrap_or(&self.0.cfg.model).into(),
         })
     }
