@@ -40,6 +40,15 @@ pub fn career_context(db: &Db, mode: ContextMode) -> Result<ContextText> {
         &[],
     )?;
     if mode == ContextMode::All {
+        // "Everything" means everything the app stores about the user, including contact
+        // details; the preview shows the exact text before anything is sent.
+        append(
+            db,
+            &mut lines,
+            "contact",
+            "SELECT id, kind, value, label FROM contacts WHERE deleted_at IS NULL ORDER BY id",
+            &[],
+        )?;
         let mut stmt = db.connection().prepare("SELECT id, title, organization, start_date, end_date, description FROM positions WHERE deleted_at IS NULL ORDER BY start_date DESC, id")?;
         let positions = stmt.query_map([], |r| {
             Ok((
@@ -57,13 +66,30 @@ pub fn career_context(db: &Db, mode: ContextMode) -> Result<ContextText> {
                 "[position:{id}] {title} at {company}, {start} to {} — {summary}",
                 end.as_deref().unwrap_or("present")
             ));
+            let linked: Option<String> = db.connection().query_row(
+                "SELECT group_concat(s.name, ', ') FROM position_skills ps JOIN skills s ON s.id = ps.skill_id WHERE ps.position_id = ?1 AND s.deleted_at IS NULL",
+                [&id],
+                |r| r.get(0),
+            )?;
+            if let Some(skills) = linked.filter(|s| !s.is_empty()) {
+                lines.push(format!("  skills used: {skills}"));
+            }
             append(db, &mut lines, "achievement", "SELECT id, text, metric FROM achievements WHERE deleted_at IS NULL AND position_id = ?1 ORDER BY id", &[&id])?;
         }
         append(db, &mut lines, "achievement", "SELECT a.id, a.text, a.metric FROM achievements a WHERE a.deleted_at IS NULL AND a.position_id IS NULL AND (a.project_id IS NULL OR EXISTS (SELECT 1 FROM projects p WHERE p.id = a.project_id AND p.deleted_at IS NULL)) ORDER BY a.id", &[])?;
         append(db, &mut lines, "education", "SELECT id, institution, degree, field, start_date, end_date, description FROM education WHERE deleted_at IS NULL ORDER BY start_date DESC, id", &[])?;
         append(db, &mut lines, "language", "SELECT id, name, proficiency FROM languages WHERE deleted_at IS NULL ORDER BY name, id", &[])?;
-        append(db, &mut lines, "project", "SELECT id, name, description, start_date, end_date FROM projects WHERE deleted_at IS NULL ORDER BY start_date DESC, id", &[])?;
-        append(db, &mut lines, "certificate", "SELECT id, name, issuer, issued_on, expires_on FROM certificates WHERE deleted_at IS NULL ORDER BY issued_on DESC, id", &[])?;
+        append(db, &mut lines, "project", "SELECT id, name, description, start_date, end_date, url FROM projects WHERE deleted_at IS NULL ORDER BY start_date DESC, id", &[])?;
+        append(db, &mut lines, "certificate", "SELECT id, name, issuer, issued_on, expires_on, credential_url FROM certificates WHERE deleted_at IS NULL ORDER BY issued_on DESC, id", &[])?;
+        // Job-search workspace data, newest application first. URLs and CV snapshots stay out.
+        append(db, &mut lines, "application", "SELECT id, company, role, status, applied_on, next_action, next_action_on, url, notes FROM applications WHERE deleted_at IS NULL ORDER BY applied_on DESC, created_at DESC, id", &[])?;
+        append(
+            db,
+            &mut lines,
+            "cv",
+            "SELECT id, name, language FROM cv_versions WHERE deleted_at IS NULL ORDER BY name, id",
+            &[],
+        )?;
     }
     Ok(ContextText {
         facts: lines.len(),
@@ -205,7 +231,7 @@ mod tests {
         }
         assert!(!profile_text.text.contains(&new.id));
         let all = career_context(&db, ContextMode::All).unwrap();
-        assert_eq!(all.facts, 10);
+        assert_eq!(all.facts, 14);
         for (kind, id) in [
             ("position", &new.id),
             ("position", &old.id),
@@ -224,7 +250,9 @@ mod tests {
         assert!(all
             .text
             .contains(&format!("\n  [achievement:{}]", achievement.id)));
-        assert!(!all.text.contains("PRIVATE"));
+        // "Everything" includes contact details and links; profile mode never does.
+        assert!(all.text.contains("PRIVATE-CONTACT"));
+        assert!(all.text.contains("PRIVATE-URL"));
         assert!(!profile_text.text.contains("PRIVATE"));
     }
 

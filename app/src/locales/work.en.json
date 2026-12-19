@@ -223,7 +223,7 @@
     "contextLabel": "My career data",
     "contextNone": "Don't share",
     "contextProfile": "Profile & skills",
-    "contextAll": "Everything",
+    "contextAll": "Everything (incl. contact details)",
     "contextNotice": "These facts will be sent to {{host}} with every message.",
     "previewButton": "Show what will be sent",
     "previewTitle": "Context preview",

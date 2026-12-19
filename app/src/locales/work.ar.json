@@ -223,7 +223,7 @@
     "contextLabel": "بيانات مسيرتي",
     "contextNone": "لا تشارك",
     "contextProfile": "الملف والمهارات",
-    "contextAll": "كل شيء",
+    "contextAll": "كل شيء (مع بيانات التواصل)",
     "contextNotice": "تُرسَل هذه الحقائق إلى {{host}} مع كل رسالة.",
     "previewButton": "اعرض ما سيُرسَل",
     "previewTitle": "معاينة السياق",
