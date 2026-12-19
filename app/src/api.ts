@@ -507,6 +507,8 @@ export interface PendingCall {
 
 export interface AgentTurn {
   session_id: string;
+  /** false when the provider/endpoint cannot use tools: the turn was plain chat. */
+  tools_available?: boolean;
   status: AgentStatus;
   steps: AgentStep[];
   pending: PendingCall[];

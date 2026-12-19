@@ -227,9 +227,16 @@ function UsageFooter({
     tokensUnknown: t("assistantPage.agent.usageTokensUnknown"),
   });
   return (
-    <Text size="xs" c="var(--ocos-text-muted)" mt={4} dir="ltr">
-      {line}
-    </Text>
+    <>
+      {!segment.toolsAvailable && (
+        <Text size="xs" c="var(--ocos-text-muted)" mt={4} dir="auto">
+          {t("assistantPage.agent.chatOnly")}
+        </Text>
+      )}
+      <Text size="xs" c="var(--ocos-text-muted)" mt={4} dir="ltr">
+        {line}
+      </Text>
+    </>
   );
 }
 

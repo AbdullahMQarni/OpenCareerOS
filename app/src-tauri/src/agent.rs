@@ -80,6 +80,7 @@ pub struct Usage {
 }
 #[derive(Clone, Debug, Serialize)]
 pub struct AgentTurn {
+    pub tools_available: bool,
     pub session_id: String,
     pub status: String,
     pub steps: Vec<AgentStep>,
@@ -103,6 +104,7 @@ struct Pending {
     card: PendingCall,
 }
 struct Session {
+    tools_available: bool,
     playbook: Option<career_tools::Playbook>,
     skills_dir: Option<std::path::PathBuf>,
     memory_snapshot: Option<String>,
@@ -176,6 +178,7 @@ impl AgentState {
         let id = next_id();
         let h = Arc::new(Handle {
             session: Mutex::new(Session {
+                tools_available: true,
                 playbook: None,
                 skills_dir: None,
                 memory_snapshot: None,
@@ -224,6 +227,7 @@ impl Session {
         error: Option<String>,
     ) -> AgentTurn {
         AgentTurn {
+            tools_available: self.tools_available,
             session_id: self.id.clone(),
             status: status.into(),
             steps,
@@ -677,12 +681,13 @@ fn send_with_playbook(
     s.playbook = selected.clone();
     // Probe only synthetic data before building or sending any career context.
     s.started = Instant::now();
-    if !s.client.supports_tools().map_err(|e| e.to_string())? {
-        return Err(UNSUPPORTED.into());
-    }
+    s.tools_available = s.client.supports_tools().map_err(|e| e.to_string())?;
     let context_text = career_context(&*lock_db(db)?, context)
         .map_err(|_| "Could not read career context".to_owned())?
         .text;
+    if !s.tools_available {
+        return send_chat(&mut s, &h.cancelled, message, context, &context_text);
+    }
     let mut prompt = format!(
         "{}{TOOL_SYSTEM}",
         crate::ai::system_prompt(context, &context_text)
@@ -728,11 +733,75 @@ fn send_with_playbook(
     s.finished = false;
     Ok(s.run(db, &h.cancelled, vec![]))
 }
+fn send_chat(
+    s: &mut Session,
+    cancelled: &AtomicBool,
+    message: String,
+    context: ContextMode,
+    context_text: &str,
+) -> Result<AgentTurn, String> {
+    use career_ai::{ChatTurn, Role};
+    let mut messages: Vec<_> = s
+        .transcript
+        .iter()
+        .filter_map(|turn| match turn {
+            TurnMsg::User { text } => Some(ChatTurn {
+                role: Role::User,
+                content: text.clone(),
+            }),
+            TurnMsg::Assistant { content, .. } => Some(ChatTurn {
+                role: Role::Assistant,
+                content: content
+                    .iter()
+                    .filter_map(|block| match block {
+                        ToolContent::Text { text } => Some(text.as_str()),
+                        ToolContent::Call(_) => None,
+                    })
+                    .collect(),
+            }),
+            _ => None,
+        })
+        .collect();
+    messages.push(ChatTurn {
+        role: Role::User,
+        content: message.clone(),
+    });
+    let request = crate::ai::chat_request(messages, context, context_text)?;
+    s.transcript.push(TurnMsg::User { text: message });
+    s.data_shared.clear();
+    s.usage = Usage {
+        rounds: 1,
+        ..Default::default()
+    };
+    s.finished = false;
+    let response = s.client.complete(&request);
+    if cancelled.load(Ordering::SeqCst) {
+        return Ok(s.error(vec![], "Agent session cancelled"));
+    }
+    let response = match response {
+        Ok(response) => response,
+        Err(e) => return Ok(s.error(vec![], &e.to_string())),
+    };
+    if response.text.trim().is_empty() {
+        return Ok(s.error(vec![], "The model returned an empty answer"));
+    }
+    s.transcript.push(TurnMsg::Assistant {
+        content: vec![ToolContent::Text {
+            text: response.text.clone(),
+        }],
+        continuation: None,
+    });
+    s.finished = true;
+    Ok(s.turn(vec![], "done", Some(response.text), None))
+}
 fn decide(h: &Handle, db: &Mutex<Db>, mut decisions: Vec<Decision>) -> Result<AgentTurn, String> {
     let mut s = h
         .session
         .try_lock()
         .map_err(|_| "Agent session busy".to_owned())?;
+    if !s.tools_available {
+        return Err("Tool decisions are unavailable for this plain-chat session".into());
+    }
     decisions.sort_by(|a, b| a.call_id.cmp(&b.call_id));
     let key = serde_json::to_string(
         &decisions
@@ -825,12 +894,6 @@ pub async fn agent_send(
         state.get(&id)?
     } else {
         let cfg = crate::ai::selected_config(&ai)?;
-        if matches!(
-            cfg.provider,
-            career_ai::ProviderId::Anthropic | career_ai::ProviderId::Gemini
-        ) {
-            return Err(UNSUPPORTED.into());
-        }
         let host = career_ai::provider_host(&cfg).map_err(|e| e.to_string())?;
         let model = cfg.model.clone();
         state.insert(

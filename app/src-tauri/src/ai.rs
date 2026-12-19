@@ -66,7 +66,7 @@ pub(crate) fn system_prompt(mode: ContextMode, context: &str) -> String {
         format!("{CAREER_SYSTEM}\n<career_facts>\n{context}\n</career_facts>")
     }
 }
-fn chat_request(
+pub(crate) fn chat_request(
     mut messages: Vec<ChatMessage>,
     mode: ContextMode,
     context: &str,

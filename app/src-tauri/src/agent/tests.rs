@@ -104,6 +104,7 @@ fn read_then_answer_and_usage() {
         answer("None tracked"),
     ]);
     let turn = start(&h, &db);
+    assert!(turn.tools_available);
     assert_eq!(turn.status, "done");
     assert_eq!(turn.reply.as_deref(), Some("None tracked"));
     assert_eq!(turn.steps.len(), 2);
@@ -123,6 +124,199 @@ fn read_then_answer_and_usage() {
             ..
         }
     ));
+}
+
+#[test]
+fn anthropic_and_gemini_plain_chat_keep_history_and_context() {
+    struct PlainChat {
+        provider: Box<dyn LlmClient>,
+        seen: Arc<Mutex<Vec<ChatRequest>>>,
+        db: Arc<Mutex<Db>>,
+    }
+    impl LlmClient for PlainChat {
+        fn supports_tools(&self) -> Result<bool, AiError> {
+            assert!(self.db.try_lock().is_ok());
+            self.provider.supports_tools()
+        }
+        fn complete(&self, request: &ChatRequest) -> Result<ChatResponse, AiError> {
+            assert!(self.db.try_lock().is_ok());
+            self.seen.lock().unwrap().push(request.clone());
+            Ok(ChatResponse {
+                text: format!("Reply to {}", request.user),
+                model: "test".into(),
+            })
+        }
+        fn list_models(&self) -> Result<Vec<ModelInfo>, AiError> {
+            unreachable!()
+        }
+        fn complete_with_tools(
+            &self,
+            _: &[TurnMsg],
+            _: &[ToolSpec],
+            _: &ToolOptions,
+        ) -> Result<ToolTurn, AiError> {
+            panic!("plain chat must not request tools")
+        }
+    }
+    for provider in [
+        career_ai::ProviderId::Anthropic,
+        career_ai::ProviderId::Gemini,
+    ] {
+        let seen = Arc::new(Mutex::new(vec![]));
+        let db = Arc::new(Mutex::new(career_core::open_in_memory().unwrap()));
+        db.lock()
+            .unwrap()
+            .upsert_profile(&career_core::NewProfile {
+                full_name: Some("Test Person".into()),
+                ..Default::default()
+            })
+            .unwrap();
+        let state = AgentState::default();
+        let h = state
+            .insert(
+                Box::new(PlainChat {
+                    provider: career_ai::build_client(career_ai::ClientConfig {
+                        provider,
+                        model: "test".into(),
+                        base_url: None,
+                        api_key: Some("test-key".into()),
+                    })
+                    .unwrap(),
+                    seen: seen.clone(),
+                    db: db.clone(),
+                }),
+                "test".into(),
+                provider.default_base_url().into(),
+            )
+            .unwrap();
+        let first = send(&h, &db, "hello".into(), ContextMode::Profile).unwrap();
+        let second = send(&h, &db, "again".into(), ContextMode::None).unwrap();
+        for turn in [&first, &second] {
+            assert_eq!(turn.status, "done");
+            assert!(!turn.tools_available);
+            assert!(turn.steps.is_empty());
+            assert!(turn.pending.is_empty());
+            assert!(turn.error.is_none());
+            assert_eq!(
+                serde_json::to_value(turn).unwrap()["tools_available"],
+                false
+            );
+        }
+        assert_eq!(first.reply.as_deref(), Some("Reply to hello"));
+        assert_eq!(second.reply.as_deref(), Some("Reply to again"));
+        assert_eq!(first.session_id, second.session_id);
+        assert!(state.get(&first.session_id).is_ok());
+        assert!(decide(&h, &db, vec![]).unwrap_err().contains("plain-chat"));
+        let seen = seen.lock().unwrap();
+        assert!(seen[0].history.is_empty());
+        let context_text = career_context(&db.lock().unwrap(), ContextMode::Profile)
+            .unwrap()
+            .text;
+        assert_eq!(
+            seen[0].system,
+            Some(crate::ai::system_prompt(
+                ContextMode::Profile,
+                &context_text
+            ))
+        );
+        assert!(context_text.contains("Test Person"));
+        assert_eq!(
+            seen[1].system,
+            Some(crate::ai::system_prompt(ContextMode::None, ""))
+        );
+        assert_eq!(
+            seen[1].history,
+            vec![
+                career_ai::ChatTurn {
+                    role: career_ai::Role::User,
+                    content: "hello".into()
+                },
+                career_ai::ChatTurn {
+                    role: career_ai::Role::Assistant,
+                    content: "Reply to hello".into()
+                },
+            ]
+        );
+        assert_eq!(seen[1].user, "again");
+        assert_eq!(h.session.lock().unwrap().transcript.len(), 4);
+    }
+}
+
+#[test]
+fn compatible_endpoint_probe_selects_plain_chat_or_tools() {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    for supported in [false, true] {
+        let server = TcpListener::bind("127.0.0.1:0").unwrap();
+        let base_url = format!("http://{}/v1", server.local_addr().unwrap());
+        let worker = std::thread::spawn(move || {
+            for probe in [true, false] {
+                let (mut stream, _) = server.accept().unwrap();
+                stream
+                    .set_read_timeout(Some(Duration::from_secs(5)))
+                    .unwrap();
+                let mut bytes = vec![];
+                let mut byte = [0];
+                while !bytes.ends_with(b"\r\n\r\n") {
+                    stream.read_exact(&mut byte).unwrap();
+                    bytes.push(byte[0]);
+                }
+                let headers = String::from_utf8(bytes).unwrap();
+                let length: usize = headers
+                    .lines()
+                    .find_map(|line| {
+                        let (key, value) = line.split_once(':')?;
+                        key.eq_ignore_ascii_case("content-length")
+                            .then(|| value.trim().parse().unwrap())
+                    })
+                    .unwrap();
+                let mut bytes = vec![0; length];
+                stream.read_exact(&mut bytes).unwrap();
+                let body: Value = serde_json::from_slice(&bytes).unwrap();
+                assert_eq!(body.get("tools").is_some(), probe || supported);
+                let (status, response) = if probe {
+                    assert_eq!(body["messages"].as_array().unwrap().len(), 1);
+                    assert_eq!(body["tools"][0]["function"]["name"], "capability_check");
+                    if supported {
+                        (
+                            200,
+                            json!({"choices":[{"message":{"tool_calls":[{"id":"probe","function":{"name":"capability_check","arguments":"{}"}}]}}]}),
+                        )
+                    } else {
+                        (400, json!({"error":{"message":"tools unsupported"}}))
+                    }
+                } else {
+                    assert_eq!(body["messages"][1]["content"], "help");
+                    (
+                        200,
+                        json!({"choices":[{"message":{"content":"Endpoint reply"},"finish_reason":"stop"}]}),
+                    )
+                };
+                let response = response.to_string();
+                write!(stream, "HTTP/1.1 {status} OK\r\nContent-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{response}", response.len()).unwrap();
+            }
+        });
+        let h = AgentState::default()
+            .insert(
+                career_ai::build_client(career_ai::ClientConfig {
+                    provider: career_ai::ProviderId::Local,
+                    model: "test".into(),
+                    base_url: Some(base_url),
+                    api_key: None,
+                })
+                .unwrap(),
+                "test".into(),
+                "127.0.0.1".into(),
+            )
+            .unwrap();
+        let db = Mutex::new(career_core::open_in_memory().unwrap());
+        let turn = start(&h, &db);
+        worker.join().unwrap();
+        assert_eq!(turn.status, "done");
+        assert_eq!(turn.reply.as_deref(), Some("Endpoint reply"));
+        assert_eq!(turn.tools_available, supported);
+        assert_eq!(turn.steps.len(), usize::from(supported));
+    }
 }
 
 #[test]

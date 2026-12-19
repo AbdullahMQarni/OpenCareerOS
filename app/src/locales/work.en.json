@@ -332,6 +332,7 @@
       "undo": "Undo",
       "undone": "Undone",
       "openPage": "Open {{page}}",
+      "chatOnly": "This provider can chat but cannot use tools yet, so the assistant could not look things up or make changes.",
       "usageVia": "via",
       "usageRounds": "{{count}} model rounds",
       "usageToolCalls": "{{count}} tool calls",

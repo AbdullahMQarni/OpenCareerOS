@@ -32,6 +32,7 @@ export interface TurnSegmentView {
   error: string | null;
   pending: PendingCall[];
   dataShared: string[];
+  toolsAvailable: boolean;
 }
 
 /** Slice of a turn used for chat log rendering. */
@@ -42,6 +43,7 @@ export function reduceTurnToSegment(turn: AgentTurn): TurnSegmentView {
     usage: turn.usage,
     model: turn.model,
     host: turn.host,
+    toolsAvailable: turn.tools_available !== false,
     status: turn.status,
     error: turn.error,
     pending: turn.pending,
