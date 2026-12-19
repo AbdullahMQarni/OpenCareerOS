@@ -29,3 +29,5 @@ pub use text::ats_text;
 
 mod proposals;
 pub use proposals::*;
+
+pub mod memory;

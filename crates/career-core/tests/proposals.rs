@@ -128,12 +128,7 @@ fn validator_numbers_years_percentages_names_and_digit_normalization() {
             true,
             vec![],
         ),
-        (
-            "شركة سابك ٢٠٢٥",
-            "شركة أرامكو 2024",
-            false,
-            vec!["سابك", "2025"],
-        ),
+        ("شركة سابك ٢٠٢٥", "شركة أرامكو 2024", false, vec!["2025"]),
         (
             "Built Microsoft Azure using Rust",
             "Microsoft Azure Rust",
@@ -164,6 +159,109 @@ fn validator_numbers_years_percentages_names_and_digit_normalization() {
         assert!(!c.evidence_ok);
         assert!(!c.ok);
     }
+}
+
+#[test]
+fn arabic_claims_check_known_entities_without_flagging_ordinary_words() {
+    let db = open_in_memory().unwrap();
+    let position = db
+        .create_position(&NewPosition {
+            title: "مهندس برمجيات".into(),
+            organization: Some("شركة أرامكو".into()),
+            description: Some("تحسين الأداء بنسبة 20% عام 2024".into()),
+            ..Default::default()
+        })
+        .unwrap();
+    db.create_position(&NewPosition {
+        title: "مدير".into(),
+        organization: Some("شركة سابك".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    db.create_education(&NewEducation {
+        institution: "جامعة الملك سعود".into(),
+        ..Default::default()
+    })
+    .unwrap();
+    db.create_certificate(&NewCertificate {
+        name: "شهادة".into(),
+        issuer: Some("هيئة الاتصالات".into()),
+        ..Default::default()
+    })
+    .unwrap();
+    db.create_application(
+        &serde_json::from_value(json!({"company":"شركة الاتصالات السعودية","status":"saved"}))
+            .unwrap(),
+    )
+    .unwrap();
+    db.create_project(&NewProject {
+        name: "منصة رؤية".into(),
+        ..Default::default()
+    })
+    .unwrap();
+    let make = |text: &str| {
+        db.create_cv_draft(&CvDraftInput {
+            name: "Arabic CV".into(),
+            language: "ar".into(),
+            base_cv_id: None,
+            application_id: None,
+            items: vec![DraftItem {
+                kind: "position".into(),
+                id: position.id.clone(),
+            }],
+            claims: vec![ClaimInput {
+                item_kind: "position".into(),
+                item_id: position.id.clone(),
+                text: text.into(),
+                evidence: vec![Evidence {
+                    kind: "position".into(),
+                    id: position.id.clone(),
+                    title: String::new(),
+                    revision: 0,
+                }],
+            }],
+        })
+        .unwrap()
+    };
+    for text in [
+        "ساهمت في تحسين تجربة المستخدم وتسريع معالجة الطلبات بنسبة ٢٠٪ عام ٢٠٢٤ لدى شركة أرامكو",
+        "قدت مبادرات مبتكرة في شَرِكَة ارامكو وحسنت موثوقية الخدمات",
+    ] {
+        let cv = make(text);
+        let checks = &db.cv_claims_list(&cv.id).unwrap()[0].checks;
+        assert!(checks.ok, "{text}: {:?}", checks.unsupported);
+    }
+    for entity in [
+        "شركة سابك",
+        "جامعة الملك سعود",
+        "هيئة الاتصالات",
+        "شركة الاتصالات السعودية",
+        "منصة رؤية",
+    ] {
+        let cv = make(&format!("عملت لدى {entity}"));
+        let claims = db.cv_claims_list(&cv.id).unwrap();
+        assert!(!claims[0].checks.ok);
+        assert!(
+            claims[0].checks.unsupported.iter().any(|s| s == entity),
+            "{entity}"
+        );
+    }
+    let cv = make("رفعت الأداء بنسبة ٣٥٪ عام ٢٠٢٥ لدى شركة سابك");
+    let claims = db.cv_claims_list(&cv.id).unwrap();
+    for value in ["35%", "2025", "شركة سابك"] {
+        assert!(
+            claims[0].checks.unsupported.contains(&value.into()),
+            "{value}"
+        );
+    }
+    // Unknown Arabic words/names are deliberately outside this lexical heuristic.
+    assert!(
+        validate_claim(
+            "قدت مبادرة لتطوير حلول مبتكرة",
+            &[Some("هندسة البرمجيات".into())]
+        )
+        .ok
+    );
 }
 fn claim_draft(db: &Db, evidence: Vec<Value>) -> (CvVersion, String) {
     let fact = db
@@ -257,7 +355,7 @@ fn new_schema_backup_round_trip_and_real_v3_defaults() {
     let c = db.cv_claims_list(&cv.id).unwrap().remove(0);
     db.cv_claim_decide(&c.id, true, None).unwrap();
     let exported = db.export_json().unwrap();
-    assert_eq!(exported["schema_version"], 4);
+    assert_eq!(exported["schema_version"], 5);
     let fresh = open_in_memory().unwrap();
     fresh.import_json(&exported).unwrap();
     assert_eq!(fresh.export_json().unwrap()["tables"], exported["tables"]);

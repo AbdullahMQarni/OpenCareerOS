@@ -13,7 +13,7 @@ fn create(db: &Db) -> ToolOutcome {
 #[test]
 fn registry_metadata_and_validation() {
     let r = ToolRegistry::builtin();
-    assert_eq!(r.0.len(), 15);
+    assert_eq!(r.0.len(), 17);
     for t in &r.0 {
         assert!(t.input_schema.is_object());
         assert!(!t.label_key.is_empty());
@@ -81,6 +81,15 @@ fn created_undo_and_edit_refusal() {
     let id = a.result["id"].as_str().unwrap();
     assert!(undo(&db, &a.action_id).unwrap().ok);
     assert!(db.get_application(id).is_err());
+    let saved = db.export_json().unwrap();
+    let row = saved["tables"]["applications"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|v| v["id"] == id)
+        .unwrap();
+    assert!(!row["deleted_at"].is_null());
+    assert_eq!(row["revision"], 2);
     let b = create(&db);
     let id = b.result["id"].as_str().unwrap();
     let input: NewApplication =
@@ -88,6 +97,102 @@ fn created_undo_and_edit_refusal() {
     db.update_application(id, &input).unwrap();
     assert_eq!(undo(&db, &b.action_id).unwrap().message, "changed since");
     assert_eq!(db.get_application(id).unwrap().company, "Edited");
+}
+
+#[test]
+fn required_strings_search_minimum_and_visible_defaults() {
+    let db = db();
+    let r = ToolRegistry::builtin();
+    for (name, args) in [
+        ("create_application", json!({"company":""})),
+        ("get_application", json!({"id":""})),
+        ("search_facts", json!({"query":""})),
+        ("search_facts", json!({"query":"ع"})),
+        ("remember", json!({"kind":"agent_note","text":""})),
+    ] {
+        assert!(r.validate(name, &args).is_err());
+    }
+    assert!(r.validate("search_facts", &json!({"query":"عمل"})).is_ok());
+    let args = json!({"company":"Acme"});
+    let card = describe_pending(&db, "create_application", &args).unwrap();
+    let out = execute(&db, "create_application", &args).unwrap();
+    let a = db
+        .get_application(out.result["id"].as_str().unwrap())
+        .unwrap();
+    for (key, value) in [
+        ("company", a.company),
+        ("status", a.status),
+        ("role", a.role),
+        ("url", a.url),
+        ("notes", a.notes),
+        ("applied_on", a.applied_on),
+        ("next_action", a.next_action),
+        ("next_action_on", a.next_action_on),
+    ] {
+        assert!(
+            card.changes
+                .iter()
+                .any(|c| c.field == key && c.after.as_deref() == Some(value.as_str())),
+            "{key}"
+        );
+    }
+}
+
+#[test]
+fn skills_validation_staging_approval_rejection_and_problems() {
+    let dir = std::env::temp_dir().join(format!(
+        "ocos-skills-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let args = json!({"name":"my-skill","description":"My workflow","tools":["search_facts","remember"],"body":"Ask the user for their preferences."});
+    let db = db();
+    let out = execute_with_skills(&db, "propose_skill", &args, None, Some(&dir)).unwrap();
+    assert_eq!(out.result["status"], "proposed");
+    assert!(find_playbook(Some(&dir), "my-skill").is_none());
+    let list = playbooks_list(&dir);
+    assert!(list.problems.is_empty());
+    assert_eq!(list.playbooks.len(), 5);
+    skill_decide(&dir, "my-skill", true).unwrap();
+    assert_eq!(
+        find_playbook(Some(&dir), "my-skill").unwrap().source,
+        "user"
+    );
+    propose_skill(&dir, &args).unwrap();
+    skill_decide(&dir, "my-skill", false).unwrap();
+    assert!(!dir.join("proposed/my-skill.md").exists());
+    assert!(dir.join("my-skill.md").exists());
+    for name in [
+        "../escape",
+        "CON",
+        "con",
+        "a/b",
+        "a\\b",
+        "a:b",
+        ".hidden",
+        "nul",
+        "com1",
+    ] {
+        let mut bad = args.clone();
+        bad["name"] = json!(name);
+        assert!(propose_skill(&dir, &bad).is_err(), "{name}");
+        assert!(skill_decide(&dir, name, true).is_err());
+    }
+    let mut bad = args.clone();
+    bad["tools"] = json!(["raw_sql"]);
+    assert!(propose_skill(&dir, &bad).is_err());
+    std::fs::write(dir.join("broken.md"), "not front matter").unwrap();
+    std::fs::write(
+        dir.join("mismatch.md"),
+        include_str!("../playbooks/apply.md"),
+    )
+    .unwrap();
+    assert_eq!(playbooks_list(&dir).problems.len(), 2);
+    assert!(parse_skill("---\nname: x\ndescription: X\ntools: [search_facts, search_facts]\nversion: 1\n---\nDo work","user").is_err());
+    std::fs::remove_dir_all(dir).unwrap();
 }
 #[test]
 fn failed_mutation_and_receipt_insertion_roll_back() {
@@ -401,12 +506,12 @@ fn stats_blocks_match_adr_schema_and_real_counts_and_ui_ids_are_validated() {
             .result["ui_action"]["type"],
         "open_page"
     );
-    for p in PLAYBOOKS {
+    for p in PLAYBOOKS.iter() {
         assert!(!p.name.is_empty() && !p.description.is_empty() && !p.body.is_empty());
-        for name in p.tools {
+        for name in &p.tools {
             assert!(ToolRegistry::builtin().get(name).is_some());
         }
-        assert!(playbook(p.name).is_some());
+        assert!(playbook(&p.name).is_some());
     }
     assert!(playbook("untrusted path").is_none());
 }
@@ -427,4 +532,33 @@ fn confirmation_snapshot_tracks_evidence_edits_and_base_cv_and_application_chang
         before,
         confirmation_state(&db, "create_cv_draft", &args).unwrap()
     );
+}
+
+#[test]
+fn memory_and_skill_writes_roll_back_when_audit_fails() {
+    let db = db();
+    db.connection().execute_batch("CREATE TRIGGER fail_audit BEFORE INSERT ON agent_actions BEGIN SELECT RAISE(ABORT,'test'); END;").unwrap();
+    assert!(execute(
+        &db,
+        "remember",
+        &json!({"kind":"agent_note","text":"Use concise answers"})
+    )
+    .is_err());
+    assert!(db.memory_list().unwrap().is_empty());
+    let folder = std::env::temp_dir().join(format!(
+        "ocos-skill-rollback-{}-{}",
+        std::process::id(),
+        std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos()
+    ));
+    let args = json!({"name":"custom","description":"Workflow","tools":[],"body":"Ask the user"});
+    assert!(execute_with_skills(&db, "propose_skill", &args, None, Some(&folder)).is_err());
+    assert!(!folder.join("proposed/custom.md").exists());
+    std::fs::write(folder.join("proposed/broken.md"), "broken").unwrap();
+    assert!(skill_decide(&folder, "broken", true).is_err());
+    skill_decide(&folder, "broken", false).unwrap();
+    assert!(!folder.join("proposed/broken.md").exists());
+    std::fs::remove_dir_all(folder).unwrap();
 }

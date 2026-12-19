@@ -43,6 +43,71 @@ fn make_zip(path: &Path, entries: &[(&str, &[u8])]) {
     zip.finish().unwrap();
 }
 
+#[test]
+fn full_archive_round_trips_memory_and_all_user_skill_states() {
+    let dir = tempdir().unwrap();
+    let templates = dir.path().join("source/templates");
+    let skills = dir.path().join("source/skills");
+    fs::create_dir_all(skills.join("proposed")).unwrap();
+    fs::create_dir_all(skills.join("archived")).unwrap();
+    let content=b"---\nname: mine\ndescription: Workflow\ntools: [search_facts]\nversion: 1\n---\nAsk questions.";
+    for file in ["mine.md", "proposed/new.md", "archived/old.md"] {
+        fs::write(skills.join(file), content).unwrap();
+    }
+    let db = career_core::open_in_memory().unwrap();
+    db.memory_create("user_profile", "Prefer Arabic").unwrap();
+    db.memory_create("agent_note", "Use concise answers")
+        .unwrap();
+    let archive = dir.path().join("memory.ocosbak");
+    write_archive(&db, &templates, &archive).unwrap();
+    let copy = career_core::open_in_memory().unwrap();
+    let destination = dir.path().join("copy/templates");
+    restore_archive(&copy, &destination, &archive).unwrap();
+    assert_eq!(tables(&db), tables(&copy));
+    for file in ["mine.md", "proposed/new.md", "archived/old.md"] {
+        assert_eq!(
+            fs::read(dir.path().join("copy/skills").join(file)).unwrap(),
+            content
+        );
+    }
+}
+
+#[test]
+fn malicious_skill_archive_names_are_rejected_before_import() {
+    let dir = tempdir().unwrap();
+    let db = career_core::open_in_memory().unwrap();
+    let archive = dir.path().join("base.ocosbak");
+    write_archive(&db, &dir.path().join("templates"), &archive).unwrap();
+    let base = archive_entries(&archive);
+    for name in [
+        "skills/../escape.md",
+        "skills/proposed/../../escape.md",
+        "skills/a\\b.md",
+        "skills/con.md",
+        "skills/a:b.md",
+        "skills/.hidden.md",
+        "skills/nested/no.md",
+        "skills/proposed/aux.md",
+        "skills/archived/../escape.md",
+    ] {
+        let bad = dir.path().join("bad.ocosbak");
+        let mut entries: Vec<_> = base
+            .iter()
+            .map(|(n, b)| (n.as_str(), b.as_slice()))
+            .collect();
+        entries.push((name, b"attack"));
+        make_zip(&bad, &entries);
+        let copy = career_core::open_in_memory().unwrap();
+        copy.memory_create("agent_note", "Keep this").unwrap();
+        let before = tables(&copy);
+        assert!(
+            restore_archive(&copy, &dir.path().join("copy/templates"), &bad).is_err(),
+            "{name}"
+        );
+        assert_eq!(tables(&copy), before);
+    }
+}
+
 fn archive_entries(path: &Path) -> Vec<(String, Vec<u8>)> {
     let mut zip = ZipArchive::new(File::open(path).unwrap()).unwrap();
     (0..zip.len())

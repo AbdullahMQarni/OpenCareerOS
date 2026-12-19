@@ -20,6 +20,7 @@ struct DbState {
     path: PathBuf,
     /// User `.typ` templates; scanned on every list/render so new files show up without a restart.
     templates_dir: PathBuf,
+    skills_dir: PathBuf,
 }
 
 #[derive(Serialize)]
@@ -630,12 +631,15 @@ pub fn run() {
             app.manage(agent::AgentState::default());
             let path = directory.join("opencareeros.db");
             let db = career_core::open(&path)?;
+            let skills_dir = directory.join("skills");
+            std::fs::create_dir_all(&skills_dir)?;
             let templates_dir = directory.join("templates");
             std::fs::create_dir_all(&templates_dir)?;
             app.manage(DbState {
                 db: std::sync::Arc::new(Mutex::new(db)),
                 path,
                 templates_dir,
+                skills_dir,
             });
             Ok(())
         })
@@ -682,6 +686,13 @@ pub fn run() {
             cv_resolve,
             application_snapshot,
             template_list,
+            memory_list,
+            memory_update,
+            memory_delete,
+            memory_clear,
+            playbooks_list,
+            skill_approve,
+            skill_reject,
             cv_preview,
             cv_export_pdf,
             backup_export,
@@ -747,4 +758,55 @@ fn cv_claim_decide(
         .map_err(|_| {
             "Could not decide claim: text must be supported by existing verified evidence".into()
         })
+}
+
+#[tauri::command]
+fn memory_list(state: State<'_, DbState>) -> Result<Vec<career_core::memory::MemoryEntry>, String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .memory_list()
+        .map_err(|_| "Could not read memory".into())
+}
+#[tauri::command]
+fn memory_update(state: State<'_, DbState>, id: String, text: String) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .memory_update(&id, &text)
+        .map_err(|_| "Could not update memory: 1?500 characters, 2,000 per kind".into())
+}
+#[tauri::command]
+fn memory_delete(state: State<'_, DbState>, id: String) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .memory_delete(&id)
+        .map_err(|_| "Could not delete memory".into())
+}
+#[tauri::command]
+fn memory_clear(state: State<'_, DbState>) -> Result<(), String> {
+    state
+        .db
+        .lock()
+        .map_err(|_| "Database unavailable")?
+        .memory_clear()
+        .map_err(|_| "Could not clear memory".into())
+}
+#[tauri::command]
+fn playbooks_list(state: State<'_, DbState>) -> career_tools::PlaybooksList {
+    career_tools::playbooks_list(&state.skills_dir)
+}
+#[tauri::command]
+fn skill_approve(state: State<'_, DbState>, name: String) -> Result<(), String> {
+    career_tools::skill_decide(&state.skills_dir, &name, true)
+        .map_err(|_| "Could not approve skill: check filename, front matter and tools".into())
+}
+#[tauri::command]
+fn skill_reject(state: State<'_, DbState>, name: String) -> Result<(), String> {
+    career_tools::skill_decide(&state.skills_dir, &name, false)
+        .map_err(|_| "Could not reject skill".into())
 }

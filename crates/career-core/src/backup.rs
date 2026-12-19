@@ -29,6 +29,7 @@ const ALL_TABLES: &[&str] = &[
     "cv_versions",
     "cv_items",
     "applications",
+    "assistant_memory",
     "agent_actions",
     "cv_claims",
 ];
@@ -36,6 +37,7 @@ const ALL_TABLES: &[&str] = &[
 /// Child tables first (respect foreign keys).
 const DELETE_TABLE_ORDER: &[&str] = &[
     "cv_claims",
+    "assistant_memory",
     "agent_actions",
     "cv_items",
     "applications",

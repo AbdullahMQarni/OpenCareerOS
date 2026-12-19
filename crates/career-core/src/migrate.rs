@@ -212,12 +212,38 @@ CREATE TRIGGER cv_items_update AFTER UPDATE ON cv_items BEGIN UPDATE cv_versions
 CREATE TRIGGER cv_items_delete AFTER DELETE ON cv_items BEGIN UPDATE cv_versions SET revision=revision+1 WHERE id=OLD.cv_id; END;
 CREATE TABLE cv_claims(id TEXT PRIMARY KEY NOT NULL, cv_id TEXT NOT NULL REFERENCES cv_versions(id) ON DELETE CASCADE, item_kind TEXT NOT NULL, item_id TEXT NOT NULL, text TEXT NOT NULL, evidence_json TEXT NOT NULL, status TEXT NOT NULL CHECK(status IN ('pending','accepted','rejected')), checks_json TEXT NOT NULL, created_at TEXT NOT NULL, decided_at TEXT);
 CREATE TRIGGER claim_update AFTER UPDATE ON cv_claims BEGIN UPDATE cv_versions SET revision=revision+1 WHERE id=NEW.cv_id; END;"),
+        M::up("CREATE TABLE assistant_memory(id TEXT PRIMARY KEY NOT NULL, kind TEXT NOT NULL CHECK(kind IN ('user_profile','agent_note')), text TEXT NOT NULL CHECK(length(text) BETWEEN 1 AND 500), status TEXT NOT NULL CHECK(status IN ('proposed','active')), source TEXT NOT NULL, created_at TEXT NOT NULL, updated_at TEXT NOT NULL);"),
     ])
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn memory_is_one_upgrade_from_v4_and_idempotent() {
+        let mut conn = rusqlite::Connection::open_in_memory().unwrap();
+        migrations().to_version(&mut conn, 4).unwrap();
+        conn.execute("INSERT INTO applications(id,company,status,created_at,updated_at) VALUES('old','Acme','saved','now','now')",[]).unwrap();
+        migrations().to_latest(&mut conn).unwrap();
+        migrations().to_latest(&mut conn).unwrap();
+        assert_eq!(
+            conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+                .unwrap(),
+            5
+        );
+        assert_eq!(
+            conn.query_row("SELECT company FROM applications WHERE id='old'", [], |r| r
+                .get::<_, String>(0))
+                .unwrap(),
+            "Acme"
+        );
+        assert_eq!(
+            conn.query_row("SELECT count(*) FROM assistant_memory", [], |r| r
+                .get::<_, i64>(0))
+                .unwrap(),
+            0
+        );
+    }
     #[test]
     fn one_upgrade_from_v3_preserves_rows_and_defaults_all_fact_kinds() {
         let mut conn = rusqlite::Connection::open_in_memory().unwrap();
@@ -238,7 +264,7 @@ mod tests {
         assert_eq!(
             conn.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
                 .unwrap(),
-            4
+            5
         );
         for table in [
             "positions",

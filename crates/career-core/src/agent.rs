@@ -79,8 +79,8 @@ impl Db {
     }
     pub fn delete_application_if_revision(&self, id: &str, revision: i64) -> Result<bool> {
         Ok(self.conn.execute(
-            "DELETE FROM applications WHERE id=?1 AND revision=?2 AND deleted_at IS NULL",
-            params![id, revision],
+            "UPDATE applications SET deleted_at=?3, updated_at=?3, revision=revision+1 WHERE id=?1 AND revision=?2 AND deleted_at IS NULL",
+            params![id, revision, now_rfc3339_utc()],
         )? == 1)
     }
     pub fn record_agent_action(&self, a: &AgentAction) -> Result<()> {

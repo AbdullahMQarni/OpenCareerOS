@@ -162,10 +162,34 @@ fn tokens(s: &str) -> Vec<String> {
     }
     out
 }
-/// Conservative lexical support check, not a semantic truth oracle. Arabic has no case:
-/// content words are checked as possible names rather than silently trusting unknown names.
+/// Lexical support check. Arabic names are checked only against known KB entities.
 /// Evidence entries are None for missing/deleted/draft facts. No database or clock access.
 pub fn validate_claim(text: &str, evidence: &[Option<String>]) -> ClaimChecks {
+    validate_claim_with_entities(text, evidence, &[])
+}
+fn entity_normalized(s: &str) -> String {
+    normalized(s)
+        .chars()
+        .filter(|c| !matches!(c, '\u{0610}'..='\u{061a}' | '\u{064b}'..='\u{065f}' | '\u{0670}' | '\u{06d6}'..='\u{06ed}' | '\u{0640}'))
+        .map(|c| match c {
+            'أ' | 'إ' | 'آ' | 'ٱ' => 'ا',
+            'ى' | 'ئ' => 'ي',
+            'ة' => 'ه',
+            _ => c,
+        })
+        .collect()
+}
+fn phrase(s: &str) -> String {
+    format!(
+        " {} ",
+        tokens(&entity_normalized(s)).join(" ").to_lowercase()
+    )
+}
+fn validate_claim_with_entities(
+    text: &str,
+    evidence: &[Option<String>],
+    entities: &[String],
+) -> ClaimChecks {
     let evidence_ok = !evidence.is_empty() && evidence.iter().all(Option::is_some);
     let body = normalized(
         &evidence
@@ -179,17 +203,31 @@ pub fn validate_claim(text: &str, evidence: &[Option<String>]) -> ClaimChecks {
     let mut unsupported = Vec::new();
     for token in tokens(&normalized(text)) {
         let lower = token.to_lowercase();
-        let important = token.chars().any(|c| c.is_ascii_digit())
-            || token.chars().any(char::is_uppercase)
-            || token
-                .chars()
-                .any(|c| ('\u{0600}'..='\u{06ff}').contains(&c));
+        let important =
+            token.chars().any(|c| c.is_ascii_digit()) || token.chars().any(char::is_uppercase);
         if important
             && !common.split_whitespace().any(|s| s == lower)
             && !supported.iter().any(|s| s.to_lowercase() == lower)
             && !unsupported.contains(&token)
         {
             unsupported.push(token)
+        }
+    }
+    let claim = phrase(text);
+    let cited = phrase(&body);
+    for entity in entities {
+        if !entity
+            .chars()
+            .any(|c| ('\u{0600}'..='\u{06ff}').contains(&c))
+        {
+            continue;
+        }
+        let name = phrase(entity);
+        if name.trim().is_empty() {
+            continue;
+        }
+        if claim.contains(&name) && !cited.contains(&name) && !unsupported.contains(entity) {
+            unsupported.push(entity.clone());
         }
     }
     ClaimChecks {
@@ -291,7 +329,23 @@ impl Db {
                 e.revision = v["revision"].as_i64().unwrap_or(1);
             }
         }
-        Ok(validate_claim(text, &sources))
+        let mut entities = Vec::new();
+        for (table, field) in [
+            ("positions", "organization"),
+            ("education", "institution"),
+            ("certificates", "issuer"),
+            ("applications", "company"),
+            ("projects", "name"),
+        ] {
+            let mut stmt = self.conn.prepare(&format!(
+                "SELECT DISTINCT {field} FROM {table} WHERE deleted_at IS NULL"
+            ))?;
+            let rows = stmt.query_map([], |r| r.get::<_, String>(0))?;
+            for row in rows {
+                entities.push(row?);
+            }
+        }
+        Ok(validate_claim_with_entities(text, &sources, &entities))
     }
     pub fn create_cv_draft(&self, input: &CvDraftInput) -> Result<CvVersion> {
         let base = input

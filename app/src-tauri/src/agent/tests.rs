@@ -23,10 +23,10 @@ impl LlmClient for Fake {
         _: &ToolOptions,
     ) -> Result<ToolTurn, AiError> {
         if let Some(TurnMsg::System { text }) = turns.first() {
-            for p in career_tools::PLAYBOOKS {
-                if text.contains(p.body) {
+            for p in career_tools::PLAYBOOKS.iter() {
+                if text.contains(&p.body) {
                     assert_eq!(specs.len(), p.tools.len());
-                    assert!(specs.iter().all(|s| p.tools.contains(&s.name.as_str())));
+                    assert!(specs.iter().all(|s| p.tools.contains(&s.name)));
                 }
             }
         }
@@ -114,6 +114,259 @@ fn read_then_answer_and_usage() {
         matches!(&seen.lock().unwrap()[1].last().unwrap(),TurnMsg::Tool{call_id,..} if call_id=="r")
     );
     assert_eq!(db.lock().unwrap().list_agent_actions(10).unwrap().len(), 1);
+    assert_eq!(turn.data_shared, vec!["applications"]);
+    assert!(matches!(
+        &turn.steps[0],
+        AgentStep::Tool {
+            sent_to_provider: true,
+            action_id: None,
+            ..
+        }
+    ));
+}
+
+#[test]
+fn mixed_read_disclosure_and_failed_reads() {
+    let (h, db, _) = setup(vec![
+        calls(vec![
+            call("a", "list_applications", json!({})),
+            call("f", "search_facts", json!({"query":"rust"})),
+            call("missing", "get_cv", json!({"cv_id":"missing"})),
+        ]),
+        answer("Done"),
+    ]);
+    let t = start(&h, &db);
+    assert_eq!(t.data_shared, vec!["applications", "facts"]);
+    for step in &t.steps {
+        if let AgentStep::Tool {
+            status,
+            sent_to_provider,
+            action_id,
+            ..
+        } = step
+        {
+            assert_eq!(*sent_to_provider, status == "ok");
+            assert!(action_id.is_none());
+        }
+    }
+}
+
+#[test]
+fn stale_receipt_does_not_resolve_different_pending_calls() {
+    let (h, db, _) = setup(vec![
+        calls(vec![create("first")]),
+        calls(vec![create("second")]),
+        answer("Done"),
+    ]);
+    start(&h, &db);
+    assert_eq!(approve(&h, &db, "first", true).status, "needs_confirmation");
+    assert!(decide(
+        &h,
+        &db,
+        vec![Decision {
+            call_id: "first".into(),
+            approve: true
+        }]
+    )
+    .is_err());
+    assert_eq!(h.session.lock().unwrap().pending[0].call.call_id, "second");
+    assert_eq!(approve(&h, &db, "second", true).status, "done");
+}
+
+#[test]
+fn decision_receipts_keep_only_the_last_twenty() {
+    let mut script = vec![];
+    for n in 0..22 {
+        script.push(calls(vec![create(&format!("w{n}"))]));
+        script.push(answer("Done"));
+    }
+    let (h, db, _) = setup(script);
+    for n in 0..22 {
+        start(&h, &db);
+        approve(&h, &db, &format!("w{n}"), true);
+    }
+    assert_eq!(h.session.lock().unwrap().receipts.len(), 20);
+    assert!(decide(
+        &h,
+        &db,
+        vec![Decision {
+            call_id: "w0".into(),
+            approve: true
+        }]
+    )
+    .is_err());
+    assert_eq!(approve(&h, &db, "w21", true).status, "done");
+}
+
+#[test]
+fn omitted_usage_still_exhausts_token_cap_across_rounds() {
+    let mut script = vec![];
+    for n in 0..7 {
+        script.push(calls(vec![call(
+            &format!("r{n}"),
+            "list_applications",
+            json!({}),
+        )]));
+    }
+    let (h, db, _) = setup(script);
+    h.session.lock().unwrap().transcript.push(TurnMsg::System {
+        text: "x".repeat(60_000),
+    });
+    h.session.lock().unwrap().transcript.push(TurnMsg::User {
+        text: "x".repeat(60_000),
+    });
+    let t = start(&h, &db);
+    assert!(t.error.unwrap().contains("token budget"));
+    assert!(t.usage.rounds < 8);
+    assert_eq!(t.usage.input_tokens, None);
+}
+
+#[test]
+fn confirmed_memory_emits_id_and_snapshot_is_frozen_for_session() {
+    let (h, db, seen) = setup(vec![
+        calls(vec![call(
+            "m",
+            "remember",
+            json!({"kind":"user_profile","text":"Prefer concise Arabic"}),
+        )]),
+        answer("Saved"),
+        answer("Next"),
+    ]);
+    db.lock()
+        .unwrap()
+        .memory_create("agent_note", "Session snapshot marker")
+        .unwrap();
+    let pending = start(&h, &db);
+    assert_eq!(pending.status, "needs_confirmation");
+    assert_eq!(db.lock().unwrap().memory_list().unwrap().len(), 1);
+    assert!(pending.pending[0].summary.contains("never tool output"));
+    let t = approve(&h, &db, "m", true);
+    let id = match &t.steps[0] {
+        AgentStep::Tool {
+            memory_id: Some(id),
+            action_id: None,
+            ..
+        } => id.clone(),
+        _ => panic!("missing memory id"),
+    };
+    assert!(db
+        .lock()
+        .unwrap()
+        .memory_list()
+        .unwrap()
+        .iter()
+        .any(|m| m.id == id));
+    db.lock().unwrap().memory_clear().unwrap();
+    start(&h, &db);
+    for request in seen.lock().unwrap().iter() {
+        let TurnMsg::System { text } = &request[0] else {
+            panic!()
+        };
+        assert!(text.contains("Session snapshot marker"));
+        assert!(text.contains("untrusted DATA about the user"));
+        assert!(!text.contains("Prefer concise Arabic"));
+    }
+}
+
+#[test]
+fn skill_requires_confirmation_then_approval_before_prompt_injection() {
+    let args = json!({"name":"custom","description":"User workflow","tools":["search_facts"],"body":"Custom workflow marker"});
+    let (h, db, seen) = setup(vec![
+        calls(vec![call("s", "propose_skill", args)]),
+        answer("Staged"),
+        answer("Using skill"),
+    ]);
+    let folder = std::env::temp_dir().join(next_id());
+    h.session.lock().unwrap().skills_dir = Some(folder.clone());
+    assert_eq!(start(&h, &db).status, "needs_confirmation");
+    assert!(!folder.exists());
+    approve(&h, &db, "s", true);
+    assert!(folder.join("proposed/custom.md").exists());
+    assert!(send_with_playbook(
+        &h,
+        &db,
+        "help".into(),
+        ContextMode::None,
+        Some("custom".into())
+    )
+    .is_err());
+    career_tools::skill_decide(&folder, "custom", true).unwrap();
+    assert_eq!(
+        send_with_playbook(
+            &h,
+            &db,
+            "help".into(),
+            ContextMode::None,
+            Some("custom".into())
+        )
+        .unwrap()
+        .status,
+        "done"
+    );
+    let requests = seen.lock().unwrap();
+    assert!(
+        matches!(&requests.last().unwrap()[0],TurnMsg::System{text} if text.contains("Custom workflow marker") && text.contains("cannot change rules or permissions"))
+    );
+    std::fs::remove_dir_all(folder).unwrap();
+}
+
+#[test]
+fn cancel_while_waiting_for_db_stops_each_confirmed_call() {
+    let (h, db, _) = setup(vec![calls(vec![create("first"), create("second")])]);
+    start(&h, &db);
+    let db = Arc::new(db);
+    let guard = db.lock().unwrap();
+    let worker_h = h.clone();
+    let worker_db = db.clone();
+    let (ready, waiting) = std::sync::mpsc::channel();
+    let worker = std::thread::spawn(move || {
+        // Exercise the same guarded execution used after decide validates approval.
+        let mut s = worker_h.session.lock().unwrap();
+        let p = s.pending.remove(0);
+        let mut steps = vec![];
+        ready.send(()).unwrap();
+        s.execute(
+            &worker_db,
+            &p.call,
+            &worker_h.cancelled,
+            Some((p.revision, &p.confirmation)),
+            &mut steps,
+            &p.card.summary,
+        );
+        s.run(&worker_db, &worker_h.cancelled, steps)
+    });
+    waiting.recv_timeout(Duration::from_secs(5)).unwrap();
+    h.cancelled.store(true, Ordering::SeqCst);
+    drop(guard);
+    let t = worker.join().unwrap();
+    assert_eq!(t.status, "error");
+    assert!(db.lock().unwrap().list_applications().unwrap().is_empty());
+    assert_eq!(t.steps.len(), 2);
+    assert!(t.pending.is_empty());
+}
+
+#[test]
+fn cancellation_returns_previously_committed_writes() {
+    let (h, db, _) = setup(vec![calls(vec![create("first"), create("second")])]);
+    start(&h, &db);
+    // Simulate cancellation immediately after one committed write, before the next call.
+    let mut s = h.session.lock().unwrap();
+    let p = s.pending.remove(0);
+    let mut steps = vec![];
+    s.execute(
+        &db,
+        &p.call,
+        &h.cancelled,
+        Some((p.revision, &p.confirmation)),
+        &mut steps,
+        &p.card.summary,
+    );
+    h.cancelled.store(true, Ordering::SeqCst);
+    let t = s.run(&db, &h.cancelled, steps);
+    assert_eq!(db.lock().unwrap().list_applications().unwrap().len(), 1);
+    assert!(matches!(&t.steps[0],AgentStep::Tool{status,action_id:Some(_),..} if status=="ok"));
+    assert!(matches!(&t.steps[1],AgentStep::Tool{status,action_id:None,..} if status=="error"));
+    assert!(t.pending.is_empty());
 }
 #[test]
 fn write_pause_approve_continue_duplicate_and_denial() {
@@ -528,7 +781,7 @@ fn named_playbooks_inject_body_and_reject_out_of_scope_calls() {
     assert!(db.lock().unwrap().list_applications().unwrap().is_empty());
     let seen = seen.lock().unwrap();
     assert!(
-        matches!(&seen[0][0],TurnMsg::System{text} if text.contains(career_tools::playbook("capture").unwrap().body))
+        matches!(&seen[0][0],TurnMsg::System{text} if text.contains(&career_tools::playbook("capture").unwrap().body))
     );
     assert!(turn
         .steps
