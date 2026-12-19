@@ -315,7 +315,8 @@ export const backupArchiveImport = () =>
 export const appInfo = () => invoke<AppInfo>("app_info");
 
 // ---- AI assistant (provider settings; slice 1) ----
-export type AiProviderId = "openai" | "anthropic" | "gemini" | "local";
+export type AiProviderId =
+  "openai" | "anthropic" | "gemini" | "local" | "custom";
 
 export interface AiProviderInfo {
   id: AiProviderId;
@@ -357,7 +358,7 @@ export const aiKeySet = (provider: AiProviderId, key: string) =>
   invoke<void>("ai_key_set", { provider, key });
 export const aiKeyClear = (provider: AiProviderId) =>
   invoke<void>("ai_key_clear", { provider });
-/** Lists models for `provider` (default: the saved one) with its stored key; `baseUrl` only applies to "local". */
+/** Lists models for `provider` (default: the saved one) with its stored key; `baseUrl` applies to "local" and "custom". */
 export const aiModels = (provider?: AiProviderId, baseUrl?: string | null) =>
   invoke<AiModel[]>("ai_models", { provider, baseUrl });
 export const aiTest = () => invoke<AiTestResult>("ai_test");

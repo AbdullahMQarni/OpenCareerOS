@@ -131,14 +131,21 @@ fn validated_settings(input: AiSettingsInput) -> Result<AiSettings, String> {
     if model.is_empty() {
         return Err("Select a model".into());
     }
-    let base_url = if input.provider == ProviderId::Local {
+    let base_url = if matches!(input.provider, ProviderId::Local | ProviderId::Custom) {
         input
             .base_url
             .map(|s| s.trim().trim_end_matches('/').to_owned())
     } else {
         None
     };
-    if let Some(base) = &base_url {
+    if input.provider == ProviderId::Custom {
+        validate_base_url(
+            input.provider,
+            base_url.as_deref().unwrap_or_default(),
+            false,
+        )
+        .map_err(|e| e.to_string())?;
+    } else if let Some(base) = &base_url {
         validate_base_url(input.provider, base, false).map_err(|e| e.to_string())?;
     }
     Ok(AiSettings {
@@ -155,15 +162,13 @@ pub fn ai_settings_save(
     let s = validated_settings(input)?;
     // Fail explicitly before changing settings if the keychain is inaccessible.
     let output = settings_output(&state, s.clone())?;
-    if s.provider == Some(ProviderId::Local) {
+    if let Some(provider @ (ProviderId::Local | ProviderId::Custom)) = s.provider {
         validate_base_url(
-            ProviderId::Local,
-            s.base_url
-                .as_deref()
-                .unwrap_or(ProviderId::Local.default_base_url()),
+            provider,
+            s.base_url.as_deref().unwrap_or(provider.default_base_url()),
             state
                 .secrets
-                .get(ProviderId::Local)
+                .get(provider)
                 .map_err(|e| e.to_string())?
                 .is_some(),
         )
@@ -202,7 +207,7 @@ fn selected_config(state: &AiState) -> Result<ClientConfig, String> {
     })
 }
 /// Lists models for `provider` (default: the saved one) using its stored key. The
-/// form can ask before anything is saved; `base_url` is only honoured for `local`.
+/// form can ask before anything is saved; `base_url` is honoured for `local` and `custom`.
 #[tauri::command]
 pub async fn ai_models(
     state: State<'_, AiState>,
@@ -224,7 +229,7 @@ pub async fn ai_models(
             }
         }
     };
-    if provider.is_some() && cfg.provider == ProviderId::Local {
+    if provider.is_some() && matches!(cfg.provider, ProviderId::Local | ProviderId::Custom) {
         cfg.base_url = base_url.filter(|u| !u.trim().is_empty());
     }
     // Listing models does not depend on the model; build_client only needs a non-empty one.
@@ -317,9 +322,18 @@ mod tests {
     #[test]
     fn provider_contract() {
         let providers = ai_providers().unwrap();
-        assert_eq!(providers.len(), 4);
+        assert_eq!(providers.len(), 5);
         assert_eq!(serde_json::to_value(&providers[0]).unwrap()["id"], "openai");
         assert!(!providers[3].needs_key);
+        assert_eq!(
+            serde_json::to_value(&providers[4]).unwrap(),
+            serde_json::json!({
+                "id":"custom",
+                "name":"Custom (OpenAI-compatible)",
+                "needs_key":true,
+                "default_base_url":""
+            })
+        );
     }
     #[test]
     fn settings_validation_and_cloud_override() {
@@ -360,13 +374,48 @@ mod tests {
             .secrets
             .set(ProviderId::Anthropic, "secret-never-returned")
             .unwrap();
+        state
+            .secrets
+            .set(ProviderId::Custom, "custom-secret")
+            .unwrap();
         let output =
             serde_json::to_value(settings_output(&state, AiSettings::default()).unwrap()).unwrap();
         assert_eq!(
             output["keys"],
-            serde_json::json!({"openai":false,"anthropic":true,"gemini":false,"local":false})
+            serde_json::json!({"openai":false,"anthropic":true,"gemini":false,"local":false,"custom":true})
         );
+        assert_eq!(output["keys"].as_object().unwrap().len(), 5);
         assert!(!output.to_string().contains("secret-never-returned"));
+        assert!(!output.to_string().contains("custom-secret"));
+    }
+    #[test]
+    fn custom_settings_validation() {
+        for base_url in [None, Some("".into()), Some(" \t".into())] {
+            let e = validated_settings(AiSettingsInput {
+                provider: ProviderId::Custom,
+                model: "model".into(),
+                base_url,
+            })
+            .unwrap_err();
+            assert!(e.contains("Enter the provider's base URL"));
+        }
+        for base in ["https://example.com/api/v1", "http://127.0.0.1:1234/v1"] {
+            let s = validated_settings(AiSettingsInput {
+                provider: ProviderId::Custom,
+                model: "model".into(),
+                base_url: Some(format!(" {base}/// ")),
+            })
+            .unwrap();
+            assert_eq!(s.base_url.as_deref(), Some(base));
+        }
+        for base in ["http://example.com", "http://192.168.1.1/v1", "invalid"] {
+            assert!(validated_settings(AiSettingsInput {
+                provider: ProviderId::Custom,
+                model: "model".into(),
+                base_url: Some(base.into()),
+            })
+            .is_err());
+        }
     }
     #[test]
     fn selected_provider_required() {

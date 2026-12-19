@@ -7,6 +7,9 @@ pub(crate) fn validate_url(
     key: bool,
     test_http: bool,
 ) -> Result<(), AiError> {
+    if p == ProviderId::Custom && url.trim().is_empty() {
+        return Err(AiError::Config("Enter the provider's base URL".into()));
+    }
     let invalid = || AiError::Config("Invalid or unsafe provider base URL".into());
     let uri: ureq::http::Uri = url.parse().map_err(|_| invalid())?;
     let host = uri
@@ -34,6 +37,7 @@ pub(crate) fn validate_url(
         Some("https") => Ok(()),
         Some("http")
             if (p == ProviderId::Local && (loopback || private) && (!key || loopback))
+                || (p == ProviderId::Custom && loopback)
                 || (cfg!(test) && test_http && loopback) =>
         {
             Ok(())

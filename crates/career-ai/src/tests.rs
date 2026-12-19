@@ -20,9 +20,13 @@ fn request(json: bool) -> ChatRequest {
         json,
     }
 }
-// This factory is compiled only in unit tests. Production build_client always rejects cloud HTTP.
+// Only the built-in cloud providers need a test-only bypass for loopback HTTP.
 fn mock_client(p: ProviderId, base: String) -> Box<dyn LlmClient> {
-    build(config(p, base), true).unwrap()
+    if p == ProviderId::Custom {
+        build_client(config(p, base)).unwrap()
+    } else {
+        build(config(p, base), true).unwrap()
+    }
 }
 fn exchange<T>(
     p: ProviderId,
@@ -87,7 +91,7 @@ fn completion(p: ProviderId, json_mode: bool) {
     assert_eq!(header("content-type"), Some("application/json"));
     assert!(!path.contains(KEY));
     match p {
-        ProviderId::OpenAi | ProviderId::Local => {
+        ProviderId::OpenAi | ProviderId::Local | ProviderId::Custom => {
             assert_eq!(path, "/chat/completions");
             assert_eq!(
                 header("authorization"),
@@ -168,6 +172,14 @@ fn local_json() {
     completion(ProviderId::Local, true)
 }
 #[test]
+fn custom_completion() {
+    completion(ProviderId::Custom, false)
+}
+#[test]
+fn custom_json() {
+    completion(ProviderId::Custom, true)
+}
+#[test]
 fn anthropic_completion() {
     completion(ProviderId::Anthropic, false)
 }
@@ -227,6 +239,10 @@ fn local_models() {
     model_list(ProviderId::Local)
 }
 #[test]
+fn custom_models() {
+    model_list(ProviderId::Custom)
+}
+#[test]
 fn anthropic_models() {
     model_list(ProviderId::Anthropic)
 }
@@ -234,7 +250,7 @@ fn anthropic_models() {
 fn gemini_models_filter_and_strip() {
     model_list(ProviderId::Gemini)
 }
-fn raw_error(status: u16, body: String) -> AiError {
+fn raw_error(p: ProviderId, status: u16, body: String) -> AiError {
     let server = Server::http("127.0.0.1:0").unwrap();
     let base = format!("http://{}", server.server_addr());
     let handle = thread::spawn(move || {
@@ -244,9 +260,7 @@ fn raw_error(status: u16, body: String) -> AiError {
             .unwrap();
         let _ = r.respond(Response::from_string(body).with_status_code(status));
     });
-    let error = mock_client(ProviderId::OpenAi, base)
-        .complete(&request(false))
-        .unwrap_err();
+    let error = mock_client(p, base).complete(&request(false)).unwrap_err();
     handle.join().unwrap();
     error
 }
@@ -260,6 +274,7 @@ fn http_status_mapping_and_redaction() {
         (500, "Provider request failed"),
     ] {
         let error = raw_error(
+            ProviderId::OpenAi,
             status,
             json!({"error":{"message":format!("{KEY} user text {}","x".repeat(1000))}}).to_string(),
         );
@@ -271,13 +286,13 @@ fn http_status_mapping_and_redaction() {
 }
 #[test]
 fn malformed_response_redacted() {
-    let e = raw_error(200, format!("{KEY} user text"));
+    let e = raw_error(ProviderId::OpenAi, 200, format!("{KEY} user text"));
     assert!(matches!(e, AiError::Parse(_)));
     assert!(!format!("{e} {e:?}").contains(KEY));
 }
 #[test]
 fn response_body_capped() {
-    let e = raw_error(200, "x".repeat(4 * 1024 * 1024 + 1));
+    let e = raw_error(ProviderId::OpenAi, 200, "x".repeat(4 * 1024 * 1024 + 1));
     assert!(e.to_string().contains("4 MiB"));
 }
 #[test]
@@ -315,6 +330,62 @@ fn cloud_http_rejected() {
     ] {
         assert!(build_client(config(p, "http://127.0.0.1:1234".into())).is_err());
         assert!(build_client(config(p, "https://example.invalid".into())).is_ok());
+    }
+}
+#[test]
+fn custom_url_rules() {
+    for host in ["localhost", "127.0.0.1", "[::1]"] {
+        assert!(build_client(config(ProviderId::Custom, format!("http://{host}/v1"))).is_ok());
+    }
+    for host in [
+        "example.com",
+        "8.8.8.8",
+        "10.1.2.3",
+        "172.16.0.1",
+        "192.168.1.1",
+        "[fe80::1]",
+        "[fd00::1]",
+        "server.local",
+        "localhost.evil",
+    ] {
+        for has_key in [false, true] {
+            assert!(
+                validate_base_url(ProviderId::Custom, &format!("http://{host}/v1"), has_key)
+                    .is_err()
+            );
+            assert!(
+                validate_base_url(ProviderId::Custom, &format!("https://{host}/v1"), has_key)
+                    .is_ok()
+            );
+        }
+    }
+    for url in [
+        "ftp://localhost",
+        "https://user:secret@example.com",
+        "https://example.com?key=secret",
+        "https://example.com/#secret",
+        "localhost",
+        "http://127.0.0.1\\@evil",
+    ] {
+        assert!(validate_base_url(ProviderId::Custom, url, true).is_err());
+    }
+}
+#[test]
+fn custom_base_url_required() {
+    for base_url in [None, Some("".into()), Some(" \t".into())] {
+        let mut cfg = config(ProviderId::Custom, String::new());
+        cfg.base_url = base_url;
+        let e = build_client(cfg).err().unwrap();
+        assert!(matches!(e, AiError::Config(_)));
+        assert!(e.to_string().contains("Enter the provider's base URL"));
+    }
+}
+#[test]
+fn custom_errors_redacted() {
+    for status in [200, 302, 401, 403, 404, 429, 500] {
+        let e = raw_error(ProviderId::Custom, status, format!("{KEY} user text"));
+        assert!(!format!("{e} {e:?}").contains(KEY));
+        assert!(!format!("{e} {e:?}").contains("user text"));
     }
 }
 #[test]
@@ -426,7 +497,7 @@ fn settings_roundtrip_atomic_and_corrupt() {
     let path = dir.path().join("ai.json");
     assert_eq!(AiSettings::load(&path).unwrap(), AiSettings::default());
     let s = AiSettings {
-        provider: Some(ProviderId::Local),
+        provider: Some(ProviderId::Custom),
         model: Some("model".into()),
         base_url: Some("http://localhost/v1".into()),
     };
@@ -470,9 +541,14 @@ fn secret_behavior(store: &dyn SecretStore) {
         Some("key-one")
     );
     store.set(ProviderId::Gemini, "key-two").unwrap();
+    store.set(ProviderId::Custom, "custom-key").unwrap();
     store.set(ProviderId::OpenAi, "replacement").unwrap();
     store.delete(ProviderId::OpenAi).unwrap();
     assert_eq!(store.get(ProviderId::OpenAi).unwrap(), None);
+    assert_eq!(
+        store.get(ProviderId::Custom).unwrap().as_deref(),
+        Some("custom-key")
+    );
     assert_eq!(
         store.get(ProviderId::Gemini).unwrap().as_deref(),
         Some("key-two")
@@ -515,6 +591,7 @@ fn key_validation() {
 }
 #[test]
 fn provider_serialization_and_defaults() {
+    assert_eq!(serde_json::to_value(ProviderId::Custom).unwrap(), "custom");
     for p in ProviderId::ALL {
         assert_eq!(serde_json::to_value(p).unwrap(), p.as_str());
         assert_eq!(
@@ -522,7 +599,10 @@ fn provider_serialization_and_defaults() {
             p
         );
         assert!(!p.display_name().is_empty());
-        assert!(validate_base_url(p, p.default_base_url(), p.needs_key()).is_ok());
+        assert_eq!(
+            validate_base_url(p, p.default_base_url(), p.needs_key()).is_ok(),
+            p != ProviderId::Custom
+        );
     }
 }
 #[cfg(unix)]
@@ -557,20 +637,20 @@ fn network_failure_redacted() {
 
 #[test]
 fn config_errors_redacted() {
-    for base in [
-        format!("http://{KEY}.example.invalid"),
-        format!("https://user:{KEY}@example.invalid"),
-    ] {
-        let e = build_client(config(ProviderId::OpenAi, base))
-            .err()
-            .unwrap();
-        assert!(matches!(e, AiError::Config(_)));
+    for p in [ProviderId::OpenAi, ProviderId::Custom] {
+        for base in [
+            format!("http://{KEY}.example.invalid"),
+            format!("https://user:{KEY}@example.invalid"),
+        ] {
+            let e = build_client(config(p, base)).err().unwrap();
+            assert!(matches!(e, AiError::Config(_)));
+            assert!(!format!("{e} {e:?}").contains(KEY));
+        }
+        let mut cfg = config(p, "https://example.invalid".into());
+        cfg.api_key = Some(format!("{KEY} invalid"));
+        let e = build_client(cfg).err().unwrap();
         assert!(!format!("{e} {e:?}").contains(KEY));
     }
-    let mut cfg = config(ProviderId::OpenAi, "https://example.invalid".into());
-    cfg.api_key = Some(format!("{KEY} invalid"));
-    let e = build_client(cfg).err().unwrap();
-    assert!(!format!("{e} {e:?}").contains(KEY));
 }
 
 #[test]

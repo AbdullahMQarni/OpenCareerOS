@@ -13,15 +13,23 @@ pub enum ProviderId {
     Anthropic,
     Gemini,
     Local,
+    Custom,
 }
 impl ProviderId {
-    pub const ALL: [Self; 4] = [Self::OpenAi, Self::Anthropic, Self::Gemini, Self::Local];
+    pub const ALL: [Self; 5] = [
+        Self::OpenAi,
+        Self::Anthropic,
+        Self::Gemini,
+        Self::Local,
+        Self::Custom,
+    ];
     pub fn default_base_url(self) -> &'static str {
         match self {
             Self::OpenAi => "https://api.openai.com/v1",
             Self::Anthropic => "https://api.anthropic.com",
             Self::Gemini => "https://generativelanguage.googleapis.com",
             Self::Local => "http://127.0.0.1:1234/v1",
+            Self::Custom => "",
         }
     }
     pub fn needs_key(self) -> bool {
@@ -33,6 +41,7 @@ impl ProviderId {
             Self::Anthropic => "Anthropic",
             Self::Gemini => "Google Gemini",
             Self::Local => "Local",
+            Self::Custom => "Custom (OpenAI-compatible)",
         }
     }
     pub fn as_str(self) -> &'static str {
@@ -41,6 +50,7 @@ impl ProviderId {
             Self::Anthropic => "anthropic",
             Self::Gemini => "gemini",
             Self::Local => "local",
+            Self::Custom => "custom",
         }
     }
 }
@@ -116,7 +126,7 @@ fn build(mut cfg: ClientConfig, test_http: bool) -> Result<Box<dyn LlmClient>, A
         test_http,
     };
     Ok(match h.cfg.provider {
-        ProviderId::OpenAi | ProviderId::Local => Box::new(openai::Client(h)),
+        ProviderId::OpenAi | ProviderId::Local | ProviderId::Custom => Box::new(openai::Client(h)),
         ProviderId::Anthropic => Box::new(anthropic::Client(h)),
         ProviderId::Gemini => Box::new(gemini::Client(h)),
     })

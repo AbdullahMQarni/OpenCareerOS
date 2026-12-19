@@ -1,7 +1,11 @@
 import { describe, expect, test } from "vitest";
 import {
   buildModelSelectData,
+  CUSTOM_PROVIDER_PRESETS,
+  customBaseUrlForPreset,
+  customPresetIdForBaseUrl,
   isValidBaseUrl,
+  isValidCustomBaseUrl,
   normalizeApiKey,
   snapshotsEqual,
 } from "./aiCard";
@@ -14,6 +18,47 @@ describe("normalizeApiKey", () => {
   test("rejects whitespace-only", () => {
     expect(normalizeApiKey("")).toBeNull();
     expect(normalizeApiKey("   ")).toBeNull();
+  });
+});
+
+describe("CUSTOM_PROVIDER_PRESETS", () => {
+  test("preset base URLs match known endpoints", () => {
+    const byId = Object.fromEntries(
+      CUSTOM_PROVIDER_PRESETS.map((p) => [p.id, p.baseUrl]),
+    );
+    expect(byId.openrouter).toBe("https://openrouter.ai/api/v1");
+    expect(byId.abacus).toBe("https://routellm.abacus.ai/v1");
+    expect(byId.groq).toBe("https://api.groq.com/openai/v1");
+    expect(byId.together).toBe("https://api.together.ai/v1");
+    expect(byId.deepseek).toBe("https://api.deepseek.com");
+  });
+});
+
+describe("customPresetIdForBaseUrl", () => {
+  test("recognises preset URLs and falls back to other", () => {
+    expect(customPresetIdForBaseUrl("https://api.groq.com/openai/v1")).toBe(
+      "groq",
+    );
+    expect(customPresetIdForBaseUrl("https://example.com/v1")).toBe("other");
+  });
+});
+
+describe("customBaseUrlForPreset", () => {
+  test("returns URL for known presets only", () => {
+    expect(customBaseUrlForPreset("together")).toBe(
+      "https://api.together.ai/v1",
+    );
+    expect(customBaseUrlForPreset("other")).toBeNull();
+  });
+});
+
+describe("isValidCustomBaseUrl", () => {
+  test("requires https except on loopback http", () => {
+    expect(isValidCustomBaseUrl("https://api.example.com/v1")).toBe(true);
+    expect(isValidCustomBaseUrl("http://127.0.0.1:8080/v1")).toBe(true);
+    expect(isValidCustomBaseUrl("http://localhost/v1")).toBe(true);
+    expect(isValidCustomBaseUrl("http://192.168.1.1/v1")).toBe(false);
+    expect(isValidCustomBaseUrl("")).toBe(false);
   });
 });
 

@@ -14,9 +14,14 @@ import {
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
+  baseUrlHost,
   buildModelSelectData,
+  type CustomProviderPresetId,
+  customBaseUrlForPreset,
+  customPresetIdForBaseUrl,
   invokeErrorMessage,
   isValidBaseUrl,
+  isValidCustomBaseUrl,
   normalizeApiKey,
   type SettingsFormSnapshot,
   snapshotsEqual,
@@ -52,6 +57,9 @@ export function AiCard() {
   const [modelSearch, setModelSearch] = useState("");
   const [loadedModels, setLoadedModels] = useState<AiModel[]>([]);
   const [baseUrl, setBaseUrl] = useState("");
+  const [baseUrlDrafts, setBaseUrlDrafts] = useState<
+    Partial<Record<AiProviderId, string>>
+  >({});
   const [savedSnapshot, setSavedSnapshot] =
     useState<SettingsFormSnapshot | null>(null);
 
@@ -89,10 +97,12 @@ export function AiCard() {
 
   const formSnapshot = useMemo((): SettingsFormSnapshot | null => {
     if (!providerId || !model.trim()) return null;
-    const base =
-      providerId === "local"
-        ? baseUrl.trim() || selectedProvider?.default_base_url || null
-        : null;
+    let base: string | null = null;
+    if (providerId === "local") {
+      base = baseUrl.trim() || selectedProvider?.default_base_url || null;
+    } else if (providerId === "custom") {
+      base = baseUrl.trim() || null;
+    }
     return { provider: providerId, model: model.trim(), base_url: base };
   }, [providerId, model, baseUrl, selectedProvider]);
 
@@ -108,9 +118,26 @@ export function AiCard() {
   const effectiveLocalBaseUrl =
     baseUrl.trim() || selectedProvider?.default_base_url || "";
 
+  const effectiveCustomBaseUrl = baseUrl.trim();
+
   const canSaveSettings =
     formSnapshot !== null &&
-    (providerId !== "local" || isValidBaseUrl(effectiveLocalBaseUrl));
+    (providerId !== "local" || isValidBaseUrl(effectiveLocalBaseUrl)) &&
+    (providerId !== "custom" || isValidCustomBaseUrl(effectiveCustomBaseUrl));
+
+  const canLoadModelsWithUrl =
+    canLoadModels &&
+    (providerId !== "custom" || isValidCustomBaseUrl(effectiveCustomBaseUrl));
+
+  const customPresetId = useMemo((): CustomProviderPresetId => {
+    if (providerId !== "custom") return "other";
+    return customPresetIdForBaseUrl(baseUrl);
+  }, [providerId, baseUrl]);
+
+  const customDataHost = useMemo(() => {
+    if (providerId !== "custom") return null;
+    return baseUrlHost(baseUrl);
+  }, [providerId, baseUrl]);
 
   const applySettings = useCallback((settings: AiSettings) => {
     setKeys(settings.keys);
@@ -159,6 +186,11 @@ export function AiCard() {
     if (!value) return;
     const id = value as AiProviderId;
     const info = providers.find((p) => p.id === id);
+    const nextDrafts = { ...baseUrlDrafts };
+    if (providerId === "local" || providerId === "custom") {
+      nextDrafts[providerId] = baseUrl;
+      setBaseUrlDrafts(nextDrafts);
+    }
     setProviderId(id);
     setModel("");
     setModelSearch("");
@@ -169,10 +201,19 @@ export function AiCard() {
     setApiKeyInput("");
     setKeyEmptyError(false);
     if (info?.id === "local") {
-      setBaseUrl(info.default_base_url);
+      setBaseUrl(nextDrafts.local ?? info.default_base_url);
+    } else if (info?.id === "custom") {
+      setBaseUrl(nextDrafts.custom ?? "");
     } else {
       setBaseUrl("");
     }
+  };
+
+  const onCustomPresetChange = (value: string | null) => {
+    if (!value) return;
+    const presetId = value as CustomProviderPresetId;
+    const url = customBaseUrlForPreset(presetId);
+    if (url) setBaseUrl(url);
   };
 
   const handleSaveKey = async () => {
@@ -226,7 +267,7 @@ export function AiCard() {
   };
 
   const handleLoadModels = async () => {
-    if (!canLoadModels || !selectedProvider) {
+    if (!canLoadModelsWithUrl || !selectedProvider) {
       setModelsNotice({
         kind: "alert",
         text: t("aiCard.modelsNeedKey"),
@@ -236,10 +277,13 @@ export function AiCard() {
     setLoadingModels(true);
     setModelsNotice(null);
     try {
-      const list = await aiModels(
-        selectedProvider.id,
-        selectedProvider.id === "local" ? effectiveLocalBaseUrl : null,
-      );
+      const baseForModels =
+        selectedProvider.id === "local"
+          ? effectiveLocalBaseUrl
+          : selectedProvider.id === "custom"
+            ? effectiveCustomBaseUrl
+            : null;
+      const list = await aiModels(selectedProvider.id, baseForModels);
       setLoadedModels(list);
       setModelsNotice({
         kind: "status",
@@ -249,9 +293,13 @@ export function AiCard() {
       });
     } catch (err) {
       const message = invokeErrorMessage(err);
+      const errorText =
+        selectedProvider.id === "custom"
+          ? `${t("aiCard.modelsLoadError", { message })} ${t("aiCard.modelsListFallbackHint")}`
+          : t("aiCard.modelsLoadError", { message });
       setModelsNotice({
         kind: "alert",
-        text: t("aiCard.modelsLoadError", { message }),
+        text: errorText,
       });
     } finally {
       setLoadingModels(false);
@@ -263,6 +311,9 @@ export function AiCard() {
     if (formSnapshot.provider === "local") {
       const url = baseUrl.trim() || selectedProvider?.default_base_url || "";
       if (!isValidBaseUrl(url)) return;
+    }
+    if (formSnapshot.provider === "custom") {
+      if (!isValidCustomBaseUrl(effectiveCustomBaseUrl)) return;
     }
     setSavingSettings(true);
     setNotice(null);
@@ -323,6 +374,30 @@ export function AiCard() {
     providerId === "local" &&
     baseUrl.trim().length > 0 &&
     !isValidBaseUrl(baseUrl.trim());
+
+  const customBaseUrlError =
+    providerId === "custom"
+      ? baseUrl.trim().length === 0
+        ? t("aiCard.customBaseUrlRequired")
+        : !isValidCustomBaseUrl(baseUrl.trim())
+          ? t("aiCard.customBaseUrlInvalid")
+          : undefined
+      : undefined;
+
+  const customPresetSelectData = useMemo(
+    () => [
+      {
+        value: "openrouter",
+        label: t("aiCard.customPreset.openrouter"),
+      },
+      { value: "abacus", label: t("aiCard.customPreset.abacus") },
+      { value: "groq", label: t("aiCard.customPreset.groq") },
+      { value: "together", label: t("aiCard.customPreset.together") },
+      { value: "deepseek", label: t("aiCard.customPreset.deepseek") },
+      { value: "other", label: t("aiCard.customPreset.other") },
+    ],
+    [t],
+  );
 
   const showKeySaved =
     selectedProvider?.needs_key && providerId && keys?.[providerId] === true;
@@ -462,6 +537,34 @@ export function AiCard() {
           </Stack>
         )}
 
+        {providerId === "custom" && (
+          <Stack gap={4}>
+            <Select
+              label={t("aiCard.customPresetLabel")}
+              data={customPresetSelectData}
+              value={customPresetId}
+              onChange={onCustomPresetChange}
+              allowDeselect={false}
+            />
+            <TextInput
+              label={t("aiCard.baseUrlLabel")}
+              placeholder={t("aiCard.customBaseUrlPlaceholder")}
+              value={baseUrl}
+              onChange={(e) => setBaseUrl(e.currentTarget.value)}
+              dir="ltr"
+              error={customBaseUrlError}
+            />
+            <Text size="xs" c="var(--ocos-text-muted)">
+              {t("aiCard.customBaseUrlHint")}
+            </Text>
+            {customDataHost && (
+              <Text size="sm" dir="ltr">
+                {t("aiCard.dataGoesTo", { host: customDataHost })}
+              </Text>
+            )}
+          </Stack>
+        )}
+
         <Stack gap="xs">
           <Select
             label={t("aiCard.modelLabel")}
@@ -483,7 +586,7 @@ export function AiCard() {
               variant="default"
               onClick={() => void handleLoadModels()}
               loading={loadingModels}
-              disabled={!canLoadModels}
+              disabled={!canLoadModelsWithUrl}
             >
               {t("aiCard.loadModels")}
             </Button>
