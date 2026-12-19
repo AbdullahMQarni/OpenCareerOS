@@ -1,4 +1,4 @@
-import { Stack, Tabs, Text } from "@mantine/core";
+import { Box, Stack, Tabs, Text } from "@mantine/core";
 import { type ReactNode, useCallback, useEffect, useState } from "react";
 import { useTranslation } from "react-i18next";
 import {
@@ -104,88 +104,90 @@ export function KnowledgePage({ greetingLine, topSlot }: PageProps) {
         topSlot={topSlot}
       />
 
-      {loadError && (
-        <ErrorAlert
-          message={loadError}
-          retryLabel={t("kb.common.retry")}
-          onRetry={() => void load()}
-        />
-      )}
+      <Box aria-live="polite">
+        {loadError && (
+          <ErrorAlert
+            message={loadError}
+            retryLabel={t("kb.common.retry")}
+            onRetry={() => void load()}
+          />
+        )}
 
-      {loading ? (
-        <Text c="var(--ocos-text-muted)">{t("kb.common.loading")}</Text>
-      ) : (
-        <Tabs
-          value={activeTab}
-          onChange={(val) => setActiveTab((val as KbTab) ?? "profile")}
-          color="saffron.8"
-          styles={{
-            list: {
-              borderBottomColor: "var(--ocos-sand)",
-              marginBottom: "20px",
-              flexWrap: "wrap",
-            },
-            tab: {
-              minHeight: "44px",
-              fontWeight: 600,
-              fontSize: "14px",
-            },
-          }}
-        >
-          <Tabs.List>
-            <Tabs.Tab value="profile">{t("kb.tabs.profile")}</Tabs.Tab>
-            <Tabs.Tab value="skills">{t("kb.tabs.skills")}</Tabs.Tab>
-            <Tabs.Tab value="education">{t("kb.tabs.education")}</Tabs.Tab>
-            <Tabs.Tab value="projects">{t("kb.tabs.projects")}</Tabs.Tab>
-            <Tabs.Tab value="certificates">
-              {t("kb.tabs.certificates")}
-            </Tabs.Tab>
-            <Tabs.Tab value="languages">{t("kb.tabs.languages")}</Tabs.Tab>
-          </Tabs.List>
+        {loading ? (
+          <Text c="var(--ocos-text-muted)">{t("kb.common.loading")}</Text>
+        ) : (
+          <Tabs
+            value={activeTab}
+            onChange={(val) => setActiveTab((val as KbTab) ?? "profile")}
+            color="saffron.8"
+            styles={{
+              list: {
+                borderBottomColor: "var(--ocos-sand)",
+                marginBottom: "20px",
+                flexWrap: "wrap",
+              },
+              tab: {
+                minHeight: "44px",
+                fontWeight: 600,
+                fontSize: "14px",
+              },
+            }}
+          >
+            <Tabs.List>
+              <Tabs.Tab value="profile">{t("kb.tabs.profile")}</Tabs.Tab>
+              <Tabs.Tab value="skills">{t("kb.tabs.skills")}</Tabs.Tab>
+              <Tabs.Tab value="education">{t("kb.tabs.education")}</Tabs.Tab>
+              <Tabs.Tab value="projects">{t("kb.tabs.projects")}</Tabs.Tab>
+              <Tabs.Tab value="certificates">
+                {t("kb.tabs.certificates")}
+              </Tabs.Tab>
+              <Tabs.Tab value="languages">{t("kb.tabs.languages")}</Tabs.Tab>
+            </Tabs.List>
 
-          <Tabs.Panel value="profile">
-            <ProfileTab
-              language={language}
-              profile={profile}
-              contacts={contacts}
-              onReload={load}
-            />
-          </Tabs.Panel>
+            <Tabs.Panel value="profile">
+              <ProfileTab
+                language={language}
+                profile={profile}
+                contacts={contacts}
+                onReload={load}
+              />
+            </Tabs.Panel>
 
-          <Tabs.Panel value="skills">
-            <SkillsTab skills={skills} onReload={load} />
-          </Tabs.Panel>
+            <Tabs.Panel value="skills">
+              <SkillsTab skills={skills} onReload={load} />
+            </Tabs.Panel>
 
-          <Tabs.Panel value="education">
-            <EducationTab
-              language={language}
-              items={education}
-              onReload={load}
-            />
-          </Tabs.Panel>
+            <Tabs.Panel value="education">
+              <EducationTab
+                language={language}
+                items={education}
+                onReload={load}
+              />
+            </Tabs.Panel>
 
-          <Tabs.Panel value="projects">
-            <ProjectsTab
-              language={language}
-              items={projects}
-              positions={positions}
-              onReload={load}
-            />
-          </Tabs.Panel>
+            <Tabs.Panel value="projects">
+              <ProjectsTab
+                language={language}
+                items={projects}
+                positions={positions}
+                onReload={load}
+              />
+            </Tabs.Panel>
 
-          <Tabs.Panel value="certificates">
-            <CertificatesTab
-              language={language}
-              items={certificates}
-              onReload={load}
-            />
-          </Tabs.Panel>
+            <Tabs.Panel value="certificates">
+              <CertificatesTab
+                language={language}
+                items={certificates}
+                onReload={load}
+              />
+            </Tabs.Panel>
 
-          <Tabs.Panel value="languages">
-            <LanguagesTab items={languages} onReload={load} />
-          </Tabs.Panel>
-        </Tabs>
-      )}
+            <Tabs.Panel value="languages">
+              <LanguagesTab items={languages} onReload={load} />
+            </Tabs.Panel>
+          </Tabs>
+        )}
+      </Box>
     </Stack>
   );
 }

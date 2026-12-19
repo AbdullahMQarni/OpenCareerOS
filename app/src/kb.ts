@@ -107,17 +107,56 @@ export function toMonthValue(value: string | null | undefined): string {
   return match?.[1] ?? "";
 }
 
-export function extractErrorMessage(err: unknown, fallback: string): string {
-  if (typeof err === "string" && err.trim()) return err.trim();
-  if (err instanceof Error && err.message.trim()) return err.message.trim();
-  if (
-    typeof err === "object" &&
-    err !== null &&
-    "message" in err &&
-    typeof (err as { message: unknown }).message === "string"
-  ) {
-    const msg = (err as { message: string }).message.trim();
-    if (msg) return msg;
+/** Max length for short KB fields (names, titles, labels, etc.). */
+export const KB_SHORT_MAX_LENGTH = 200;
+
+/** Max length for long free-text KB fields (summaries, descriptions). */
+export const KB_LONG_MAX_LENGTH = 5000;
+
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+export function isLtrContactKind(kind: string): boolean {
+  return (
+    kind === "email" ||
+    kind === "phone" ||
+    kind === "linkedin" ||
+    kind === "website" ||
+    kind === "github"
+  );
+}
+
+export function isValidEmail(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return false;
+  return EMAIL_PATTERN.test(trimmed);
+}
+
+/** Empty or whitespace-only values are valid; otherwise must be http(s) URL. */
+export function isValidOptionalHttpUrl(value: string): boolean {
+  const trimmed = value.trim();
+  if (!trimmed) return true;
+  try {
+    const parsed = new URL(trimmed);
+    return parsed.protocol === "http:" || parsed.protocol === "https:";
+  } catch {
+    return false;
   }
+}
+
+export function isTooLong(value: string, max: number): boolean {
+  return value.length > max;
+}
+
+/** Whether a meta line segment should render inside bdi dir=ltr (URLs, emails). */
+export function isLikelyLtrMetaSegment(segment: string): boolean {
+  const trimmed = segment.trim();
+  if (!trimmed) return false;
+  if (isValidEmail(trimmed)) return true;
+  if (trimmed.includes("://") && isValidOptionalHttpUrl(trimmed)) return true;
+  return false;
+}
+
+export function extractErrorMessage(err: unknown, fallback: string): string {
+  console.error(err);
   return fallback;
 }

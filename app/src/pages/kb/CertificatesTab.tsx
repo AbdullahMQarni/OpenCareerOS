@@ -20,6 +20,9 @@ import { formatYearMonth, yearOf } from "../../format";
 import {
   extractErrorMessage,
   isDateRangeValid,
+  isTooLong,
+  isValidOptionalHttpUrl,
+  KB_SHORT_MAX_LENGTH,
   normalizeOptional,
   toMonthValue,
 } from "../../kb";
@@ -49,6 +52,8 @@ export function CertificatesTab({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const maxLengthMsg = (max: number) => t("kb.common.maxLength", { max });
+
   const form = useForm({
     initialValues: {
       name: "",
@@ -58,7 +63,23 @@ export function CertificatesTab({
       credential_url: "",
     },
     validate: {
-      name: (value) => (value.trim() ? null : t("kb.common.required")),
+      name: (value) => {
+        if (!value.trim()) return t("kb.common.required");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return maxLengthMsg(KB_SHORT_MAX_LENGTH);
+        }
+        return null;
+      },
+      issuer: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      credential_url: (value) =>
+        isValidOptionalHttpUrl(value)
+          ? isTooLong(value, KB_SHORT_MAX_LENGTH)
+            ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+            : null
+          : t("kb.common.invalidUrl"),
       expires_on: (value, values) =>
         isDateRangeValid(values.issued_on, value)
           ? null
@@ -192,6 +213,7 @@ export function CertificatesTab({
         }}
         title={editing ? t("kb.certificates.edit") : t("kb.certificates.add")}
         error={saveError}
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSave}>
           <Stack gap="md">
@@ -199,11 +221,13 @@ export function CertificatesTab({
               label={t("kb.certificates.name")}
               required
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("name")}
             />
             <TextInput
               label={t("kb.certificates.issuer")}
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("issuer")}
             />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
@@ -220,7 +244,8 @@ export function CertificatesTab({
             </SimpleGrid>
             <TextInput
               label={t("kb.certificates.credentialUrl")}
-              dir="auto"
+              dir="ltr"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("credential_url")}
             />
             <Group justify="flex-end" gap="sm" mt="xs">
@@ -250,6 +275,7 @@ export function CertificatesTab({
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleDelete()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeletingTarget(null);
           setDeleteError(null);

@@ -8,6 +8,7 @@ export interface FormModalProps {
   title: string;
   error?: string | null;
   size?: "sm" | "md" | "lg";
+  closeAriaLabel?: string;
   children: ReactNode;
 }
 
@@ -17,6 +18,7 @@ export function FormModal({
   title,
   error,
   size = "lg",
+  closeAriaLabel,
   children,
 }: FormModalProps) {
   return (
@@ -26,6 +28,9 @@ export function FormModal({
       title={title}
       radius="lg"
       size={size}
+      closeButtonProps={
+        closeAriaLabel ? { "aria-label": closeAriaLabel } : undefined
+      }
       styles={{
         content: { backgroundColor: "var(--ocos-paper)" },
         header: { backgroundColor: "var(--ocos-paper)" },

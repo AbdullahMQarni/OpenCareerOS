@@ -6,6 +6,13 @@ import {
   formatGreetingWithName,
   groupSkillsByCategory,
   isDateRangeValid,
+  isLikelyLtrMetaSegment,
+  isLtrContactKind,
+  isTooLong,
+  isValidEmail,
+  isValidOptionalHttpUrl,
+  KB_LONG_MAX_LENGTH,
+  KB_SHORT_MAX_LENGTH,
   normalizeOptional,
   toMonthValue,
 } from "./kb";
@@ -151,10 +158,52 @@ describe("date and text helpers", () => {
     expect(toMonthValue(null)).toBe("");
   });
 
-  test("extractErrorMessage reads strings, Errors, and objects", () => {
-    expect(extractErrorMessage("boom", "fallback")).toBe("boom");
-    expect(extractErrorMessage(new Error("failed"), "fallback")).toBe("failed");
-    expect(extractErrorMessage({ message: "bad" }, "fallback")).toBe("bad");
+  test("extractErrorMessage always returns the translated fallback", () => {
+    expect(extractErrorMessage("boom", "fallback")).toBe("fallback");
+    expect(extractErrorMessage(new Error("failed"), "fallback")).toBe(
+      "fallback",
+    );
+    expect(extractErrorMessage({ message: "bad" }, "fallback")).toBe(
+      "fallback",
+    );
     expect(extractErrorMessage(null, "fallback")).toBe("fallback");
+  });
+});
+
+describe("KB field limits and validators", () => {
+  test("exports consistent max length constants", () => {
+    expect(KB_SHORT_MAX_LENGTH).toBe(200);
+    expect(KB_LONG_MAX_LENGTH).toBe(5000);
+  });
+
+  test("isTooLong compares by string length", () => {
+    expect(isTooLong("a".repeat(201), KB_SHORT_MAX_LENGTH)).toBe(true);
+    expect(isTooLong("a".repeat(200), KB_SHORT_MAX_LENGTH)).toBe(false);
+  });
+
+  test("isValidEmail accepts common addresses", () => {
+    expect(isValidEmail("user@example.com")).toBe(true);
+    expect(isValidEmail("not-an-email")).toBe(false);
+    expect(isValidEmail("   ")).toBe(false);
+  });
+
+  test("isValidOptionalHttpUrl allows empty or http(s) URLs", () => {
+    expect(isValidOptionalHttpUrl("")).toBe(true);
+    expect(isValidOptionalHttpUrl("  ")).toBe(true);
+    expect(isValidOptionalHttpUrl("https://example.com/path")).toBe(true);
+    expect(isValidOptionalHttpUrl("ftp://example.com")).toBe(false);
+    expect(isValidOptionalHttpUrl("not a url")).toBe(false);
+  });
+
+  test("isLtrContactKind covers structured contact kinds", () => {
+    expect(isLtrContactKind("email")).toBe(true);
+    expect(isLtrContactKind("github")).toBe(true);
+    expect(isLtrContactKind("other")).toBe(false);
+  });
+
+  test("isLikelyLtrMetaSegment detects URLs and emails in meta lines", () => {
+    expect(isLikelyLtrMetaSegment("https://github.com/user")).toBe(true);
+    expect(isLikelyLtrMetaSegment("user@example.com")).toBe(true);
+    expect(isLikelyLtrMetaSegment("مهندس برمجيات")).toBe(false);
   });
 });

@@ -4,6 +4,7 @@ import {
   Divider,
   Group,
   MultiSelect,
+  Select,
   SimpleGrid,
   Stack,
   Text,
@@ -11,7 +12,13 @@ import {
   TextInput,
 } from "@mantine/core";
 import { useForm } from "@mantine/form";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+} from "react";
 import { useTranslation } from "react-i18next";
 import {
   type Achievement,
@@ -37,6 +44,9 @@ import { formatYearMonth, yearOf } from "../format";
 import {
   extractErrorMessage,
   isDateRangeValid,
+  isTooLong,
+  KB_LONG_MAX_LENGTH,
+  KB_SHORT_MAX_LENGTH,
   normalizeOptional,
   toMonthValue,
 } from "../kb";
@@ -65,7 +75,6 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
 
   // Achievement modal state
   const [achModalOpen, setAchModalOpen] = useState(false);
-  const [achPositionId, setAchPositionId] = useState<string | null>(null);
   const [editingAchievement, setEditingAchievement] =
     useState<Achievement | null>(null);
   const [achSaving, setAchSaving] = useState(false);
@@ -87,6 +96,19 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const maxLengthMsg = (max: number) => t("kb.common.maxLength", { max });
+
+  const positionOptions = useMemo(
+    () =>
+      positions.map((pos) => ({
+        value: pos.id,
+        label: pos.organization
+          ? `${pos.title} · ${pos.organization}`
+          : pos.title,
+      })),
+    [positions],
+  );
+
   const positionForm = useForm({
     initialValues: {
       title: "",
@@ -97,7 +119,25 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
       description: "",
     },
     validate: {
-      title: (value) => (value.trim() ? null : t("titleRequired")),
+      title: (value) => {
+        if (!value.trim()) return t("titleRequired");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return maxLengthMsg(KB_SHORT_MAX_LENGTH);
+        }
+        return null;
+      },
+      organization: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      location: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      description: (value) =>
+        isTooLong(value, KB_LONG_MAX_LENGTH)
+          ? maxLengthMsg(KB_LONG_MAX_LENGTH)
+          : null,
       end_date: (value, values) =>
         isDateRangeValid(values.start_date, value) ? null : t("dateOrder"),
     },
@@ -105,11 +145,23 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
 
   const achievementForm = useForm({
     initialValues: {
+      position_id: "",
       text: "",
       metric: "",
     },
     validate: {
-      text: (value) => (value.trim() ? null : t("kb.common.required")),
+      position_id: (value) => (value ? null : t("kb.common.required")),
+      text: (value) => {
+        if (!value.trim()) return t("kb.common.required");
+        if (isTooLong(value, KB_LONG_MAX_LENGTH)) {
+          return maxLengthMsg(KB_LONG_MAX_LENGTH);
+        }
+        return null;
+      },
+      metric: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
     },
   });
 
@@ -218,16 +270,19 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
 
   const openAddAchievement = (positionId: string) => {
     setEditingAchievement(null);
-    setAchPositionId(positionId);
-    achievementForm.reset();
+    achievementForm.setValues({
+      position_id: positionId,
+      text: "",
+      metric: "",
+    });
     setAchSaveError(null);
     setAchModalOpen(true);
   };
 
   const openEditAchievement = (ach: Achievement) => {
     setEditingAchievement(ach);
-    setAchPositionId(ach.position_id);
     achievementForm.setValues({
+      position_id: ach.position_id ?? "",
       text: ach.text,
       metric: ach.metric ?? "",
     });
@@ -241,7 +296,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
     const payload = {
       text: values.text.trim(),
       metric: normalizeOptional(values.metric),
-      position_id: achPositionId,
+      position_id: values.position_id,
       project_id: editingAchievement?.project_id ?? null,
     };
 
@@ -267,7 +322,8 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
     setLinkError(null);
   };
 
-  const handleLinkSkills = async () => {
+  const handleLinkSkills = async (event?: FormEvent) => {
+    event?.preventDefault();
     if (!linkModalPosition) return;
     setLinkingSkills(true);
     setLinkError(null);
@@ -492,6 +548,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
         }}
         title={editingPosition ? t("editPosition") : t("newPosition")}
         error={posSaveError}
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSavePosition}>
           <Stack gap="md">
@@ -499,17 +556,20 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
               label={t("title")}
               required
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...positionForm.getInputProps("title")}
             />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <TextInput
                 label={t("organization")}
                 dir="auto"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...positionForm.getInputProps("organization")}
               />
               <TextInput
                 label={t("location")}
                 dir="auto"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...positionForm.getInputProps("location")}
               />
             </SimpleGrid>
@@ -530,6 +590,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
               dir="auto"
               autosize
               minRows={3}
+              maxLength={KB_LONG_MAX_LENGTH}
               {...positionForm.getInputProps("description")}
             />
             <Group justify="flex-end" gap="sm" mt="xs">
@@ -561,20 +622,30 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
         }
         error={achSaveError}
         size="md"
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSaveAchievement}>
           <Stack gap="md">
+            <Select
+              label={t("kb.experience.achievementPosition")}
+              data={positionOptions}
+              required
+              searchable
+              {...achievementForm.getInputProps("position_id")}
+            />
             <Textarea
               label={t("kb.experience.achievementText")}
               required
               dir="auto"
               autosize
               minRows={2}
+              maxLength={KB_LONG_MAX_LENGTH}
               {...achievementForm.getInputProps("text")}
             />
             <TextInput
               label={t("kb.experience.achievementMetric")}
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...achievementForm.getInputProps("metric")}
             />
             <Group justify="flex-end" gap="sm" mt="xs">
@@ -602,33 +673,36 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
         title={t("kb.experience.linkedSkills")}
         error={linkError}
         size="md"
+        closeAriaLabel={t("kb.common.closeModal")}
       >
-        <Stack gap="md">
-          <MultiSelect
-            label={linkModalPosition?.title}
-            placeholder={t("kb.experience.linkSkillsPlaceholder")}
-            data={skillOptions}
-            value={selectedSkillIds}
-            onChange={setSelectedSkillIds}
-            searchable
-          />
-          <Group justify="flex-end" gap="sm">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setLinkModalPosition(null)}
-            >
-              {t("kb.common.cancel")}
-            </Button>
-            <Button
-              type="button"
-              loading={linkingSkills}
-              onClick={() => void handleLinkSkills()}
-            >
-              {t("kb.experience.linkSkillsSave")}
-            </Button>
-          </Group>
-        </Stack>
+        <form
+          onSubmit={(event) => {
+            void handleLinkSkills(event);
+          }}
+        >
+          <Stack gap="md">
+            <MultiSelect
+              label={linkModalPosition?.title}
+              placeholder={t("kb.experience.linkSkillsPlaceholder")}
+              data={skillOptions}
+              value={selectedSkillIds}
+              onChange={setSelectedSkillIds}
+              searchable
+            />
+            <Group justify="flex-end" gap="sm">
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setLinkModalPosition(null)}
+              >
+                {t("kb.common.cancel")}
+              </Button>
+              <Button type="submit" loading={linkingSkills}>
+                {t("kb.experience.linkSkillsSave")}
+              </Button>
+            </Group>
+          </Stack>
+        </form>
       </FormModal>
 
       <ConfirmModal
@@ -645,6 +719,7 @@ export function ExperiencePage({ greetingLine, topSlot }: PageProps) {
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleConfirmDelete()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeleteTarget(null);
           setDeleteError(null);

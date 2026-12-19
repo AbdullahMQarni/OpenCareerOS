@@ -30,7 +30,16 @@ import { ErrorAlert } from "../../components/ErrorAlert";
 import { FormModal } from "../../components/FormModal";
 import { PlusIcon } from "../../components/icons";
 import { Tag } from "../../components/Tag";
-import { extractErrorMessage, normalizeOptional } from "../../kb";
+import {
+  extractErrorMessage,
+  isLtrContactKind,
+  isTooLong,
+  isValidEmail,
+  isValidOptionalHttpUrl,
+  KB_LONG_MAX_LENGTH,
+  KB_SHORT_MAX_LENGTH,
+  normalizeOptional,
+} from "../../kb";
 import type { Language } from "../../language";
 
 const CONTACT_KINDS = [
@@ -70,12 +79,32 @@ export function ProfileTab({
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const maxLengthMsg = (max: number) => t("kb.common.maxLength", { max });
+
   const profileForm = useForm({
     initialValues: {
       full_name: profile?.full_name ?? "",
       headline: profile?.headline ?? "",
       summary: profile?.summary ?? "",
       location: profile?.location ?? "",
+    },
+    validate: {
+      full_name: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      headline: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      summary: (value) =>
+        isTooLong(value, KB_LONG_MAX_LENGTH)
+          ? maxLengthMsg(KB_LONG_MAX_LENGTH)
+          : null,
+      location: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
     },
   });
 
@@ -98,9 +127,35 @@ export function ProfileTab({
     },
     validate: {
       kind: (value) => (value ? null : t("kb.common.required")),
-      value: (value) => (value.trim() ? null : t("kb.common.required")),
+      value: (value, values) => {
+        const trimmed = value.trim();
+        if (!trimmed) return t("kb.common.required");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return maxLengthMsg(KB_SHORT_MAX_LENGTH);
+        }
+        if (values.kind === "email" && !isValidEmail(trimmed)) {
+          return t("kb.common.invalidEmail");
+        }
+        if (
+          (values.kind === "linkedin" ||
+            values.kind === "website" ||
+            values.kind === "github") &&
+          !isValidOptionalHttpUrl(trimmed)
+        ) {
+          return t("kb.common.invalidUrl");
+        }
+        return null;
+      },
+      label: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
     },
   });
+
+  const contactValueDir = isLtrContactKind(contactForm.values.kind)
+    ? "ltr"
+    : "auto";
 
   const handleSaveProfile = profileForm.onSubmit(async (values) => {
     setSavingProfile(true);
@@ -196,6 +251,7 @@ export function ProfileTab({
             {profileError && <ErrorAlert message={profileError} />}
             {profileSaved && (
               <Alert
+                role="status"
                 radius="md"
                 style={{
                   backgroundColor: "var(--ocos-sage-tint)",
@@ -209,17 +265,20 @@ export function ProfileTab({
               <TextInput
                 label={t("kb.profile.fullName")}
                 dir="auto"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...profileForm.getInputProps("full_name")}
               />
               <TextInput
                 label={t("kb.profile.location")}
                 dir="auto"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...profileForm.getInputProps("location")}
               />
             </SimpleGrid>
             <TextInput
               label={t("kb.profile.headline")}
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...profileForm.getInputProps("headline")}
             />
             <Textarea
@@ -227,6 +286,7 @@ export function ProfileTab({
               dir="auto"
               autosize
               minRows={3}
+              maxLength={KB_LONG_MAX_LENGTH}
               {...profileForm.getInputProps("summary")}
             />
             <Group justify="flex-end">
@@ -259,10 +319,16 @@ export function ProfileTab({
             onAction={openAddContact}
           />
         ) : (
-          <SimpleGrid cols={{ base: 1, sm: 2 }} spacing="md">
+          <SimpleGrid
+            cols={{ base: 1, sm: 2 }}
+            spacing="md"
+            role="list"
+            style={{ listStyle: "none", margin: 0, padding: 0 }}
+          >
             {contacts.map((contact) => (
               <Box
                 key={contact.id}
+                role="listitem"
                 style={{
                   backgroundColor: "var(--ocos-paper)",
                   borderRadius: "var(--ocos-radius-card)",
@@ -288,14 +354,24 @@ export function ProfileTab({
                         </Text>
                       )}
                     </Group>
-                    <Text
-                      size="sm"
-                      fw={600}
-                      dir="auto"
-                      style={{ overflowWrap: "anywhere" }}
-                    >
-                      {contact.value}
-                    </Text>
+                    {isLtrContactKind(contact.kind) ? (
+                      <Text
+                        size="sm"
+                        fw={600}
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        <bdi dir="ltr">{contact.value}</bdi>
+                      </Text>
+                    ) : (
+                      <Text
+                        size="sm"
+                        fw={600}
+                        dir="auto"
+                        style={{ overflowWrap: "anywhere" }}
+                      >
+                        {contact.value}
+                      </Text>
+                    )}
                   </Stack>
                   <CardActions
                     size="sm"
@@ -327,6 +403,7 @@ export function ProfileTab({
         }
         error={contactSaveError}
         size="md"
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSaveContact}>
           <Stack gap="md">
@@ -339,12 +416,14 @@ export function ProfileTab({
             <TextInput
               label={t("kb.profile.contactValue")}
               required
-              dir="auto"
+              dir={contactValueDir}
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...contactForm.getInputProps("value")}
             />
             <TextInput
               label={t("kb.profile.contactLabel")}
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...contactForm.getInputProps("label")}
             />
             <Group justify="flex-end" gap="sm" mt="xs">
@@ -374,6 +453,7 @@ export function ProfileTab({
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleDeleteContact()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeletingContact(null);
           setDeleteError(null);

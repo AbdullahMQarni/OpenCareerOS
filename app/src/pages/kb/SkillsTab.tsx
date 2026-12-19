@@ -20,6 +20,8 @@ import { EditIcon, PlusIcon, TrashIcon } from "../../components/icons";
 import {
   extractErrorMessage,
   groupSkillsByCategory,
+  isTooLong,
+  KB_SHORT_MAX_LENGTH,
   normalizeOptional,
 } from "../../kb";
 
@@ -54,7 +56,17 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
       level: "",
     },
     validate: {
-      name: (value) => (value.trim() ? null : t("kb.common.required")),
+      name: (value) => {
+        if (!value.trim()) return t("kb.common.required");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return t("kb.common.maxLength", { max: KB_SHORT_MAX_LENGTH });
+        }
+        return null;
+      },
+      category: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? t("kb.common.maxLength", { max: KB_SHORT_MAX_LENGTH })
+          : null,
     },
   });
 
@@ -161,10 +173,21 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
                 <Title order={3} dir="auto">
                   {group.category}
                 </Title>
-                <Group gap="xs" wrap="wrap">
+                <Box
+                  component="ul"
+                  style={{
+                    listStyle: "none",
+                    margin: 0,
+                    padding: 0,
+                    display: "flex",
+                    flexWrap: "wrap",
+                    gap: "var(--mantine-spacing-xs)",
+                  }}
+                >
                   {group.items.map((skill) => (
                     <Box
                       key={skill.id}
+                      component="li"
                       style={{
                         display: "inline-flex",
                         alignItems: "center",
@@ -210,7 +233,7 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
                       </ActionIcon>
                     </Box>
                   ))}
-                </Group>
+                </Box>
               </Stack>
             </Box>
           ))}
@@ -226,6 +249,7 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
         title={editing ? t("kb.skills.edit") : t("kb.skills.add")}
         error={saveError}
         size="md"
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSave}>
           <Stack gap="md">
@@ -233,11 +257,13 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
               label={t("kb.skills.name")}
               required
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("name")}
             />
             <TextInput
               label={t("kb.skills.category")}
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("category")}
             />
             <Select
@@ -273,6 +299,7 @@ export function SkillsTab({ skills, onReload }: SkillsTabProps) {
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleDelete()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeletingTarget(null);
           setDeleteError(null);

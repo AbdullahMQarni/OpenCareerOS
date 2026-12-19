@@ -22,7 +22,7 @@ import { EmptyState } from "../../components/EmptyState";
 import { FormModal } from "../../components/FormModal";
 import { PlusIcon } from "../../components/icons";
 import { RecordCard } from "../../components/RecordCard";
-import { extractErrorMessage } from "../../kb";
+import { extractErrorMessage, isTooLong, KB_SHORT_MAX_LENGTH } from "../../kb";
 
 const PROFICIENCY_LEVELS = [
   "native",
@@ -57,7 +57,13 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
       proficiency: "",
     },
     validate: {
-      name: (value) => (value.trim() ? null : t("kb.common.required")),
+      name: (value) => {
+        if (!value.trim()) return t("kb.common.required");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return t("kb.common.maxLength", { max: KB_SHORT_MAX_LENGTH });
+        }
+        return null;
+      },
     },
   });
 
@@ -187,6 +193,7 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
         title={editing ? t("kb.languages.edit") : t("kb.languages.add")}
         error={saveError}
         size="md"
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSave}>
           <Stack gap="md">
@@ -194,6 +201,7 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
               label={t("kb.languages.name")}
               required
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("name")}
             />
             <Select
@@ -229,6 +237,7 @@ export function LanguagesTab({ items, onReload }: LanguagesTabProps) {
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleDelete()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeletingTarget(null);
           setDeleteError(null);

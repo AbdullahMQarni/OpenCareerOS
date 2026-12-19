@@ -1,11 +1,33 @@
 import { Box, Group, Stack, Text, Title } from "@mantine/core";
 import { useMediaQuery } from "@mantine/hooks";
-import type { ReactNode } from "react";
+import { Fragment, type ReactNode } from "react";
+import { isLikelyLtrMetaSegment } from "../kb";
 import { Tag, type TagVariant } from "./Tag";
 
 export interface RecordCardTag {
   label: string;
   variant?: TagVariant;
+}
+
+function RecordCardMeta({ meta }: { meta: string }) {
+  const parts = meta.split(" · ");
+  return (
+    <Text
+      dir="auto"
+      style={{
+        fontSize: "14px",
+        lineHeight: 1.5,
+        color: "var(--ocos-text-muted)",
+      }}
+    >
+      {parts.map((part, index) => (
+        <Fragment key={part + String(index)}>
+          {index > 0 ? " · " : null}
+          {isLikelyLtrMetaSegment(part) ? <bdi dir="ltr">{part}</bdi> : part}
+        </Fragment>
+      ))}
+    </Text>
+  );
 }
 
 export interface RecordCardProps {
@@ -79,18 +101,7 @@ export function RecordCard({
             </Group>
           )}
         </Group>
-        {meta && (
-          <Text
-            dir="auto"
-            style={{
-              fontSize: "14px",
-              lineHeight: 1.5,
-              color: "var(--ocos-text-muted)",
-            }}
-          >
-            {meta}
-          </Text>
-        )}
+        {meta && <RecordCardMeta meta={meta} />}
         {description && (
           <Text
             dir="auto"

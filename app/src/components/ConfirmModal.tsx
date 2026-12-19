@@ -6,6 +6,7 @@ export interface ConfirmModalProps {
   body: string;
   confirmLabel: string;
   cancelLabel: string;
+  closeAriaLabel?: string;
   loading?: boolean;
   error?: string | null;
   onConfirm: () => void;
@@ -18,6 +19,7 @@ export function ConfirmModal({
   body,
   confirmLabel,
   cancelLabel,
+  closeAriaLabel,
   loading = false,
   error = null,
   onConfirm,
@@ -30,6 +32,9 @@ export function ConfirmModal({
       title={title}
       radius="lg"
       size="sm"
+      closeButtonProps={
+        closeAriaLabel ? { "aria-label": closeAriaLabel } : undefined
+      }
       styles={{
         content: { backgroundColor: "var(--ocos-paper)" },
         header: { backgroundColor: "var(--ocos-paper)" },

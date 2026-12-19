@@ -21,6 +21,9 @@ import { formatYearMonth, yearOf } from "../../format";
 import {
   extractErrorMessage,
   isDateRangeValid,
+  isTooLong,
+  KB_LONG_MAX_LENGTH,
+  KB_SHORT_MAX_LENGTH,
   normalizeOptional,
   toMonthValue,
 } from "../../kb";
@@ -44,6 +47,8 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
   const [deleting, setDeleting] = useState(false);
   const [deleteError, setDeleteError] = useState<string | null>(null);
 
+  const maxLengthMsg = (max: number) => t("kb.common.maxLength", { max });
+
   const form = useForm({
     initialValues: {
       institution: "",
@@ -54,7 +59,25 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
       description: "",
     },
     validate: {
-      institution: (value) => (value.trim() ? null : t("kb.common.required")),
+      institution: (value) => {
+        if (!value.trim()) return t("kb.common.required");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return maxLengthMsg(KB_SHORT_MAX_LENGTH);
+        }
+        return null;
+      },
+      degree: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      field: (value) =>
+        isTooLong(value, KB_SHORT_MAX_LENGTH)
+          ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+          : null,
+      description: (value) =>
+        isTooLong(value, KB_LONG_MAX_LENGTH)
+          ? maxLengthMsg(KB_LONG_MAX_LENGTH)
+          : null,
       end_date: (value, values) =>
         isDateRangeValid(values.start_date, value)
           ? null
@@ -196,6 +219,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
         }}
         title={editing ? t("kb.education.edit") : t("kb.education.add")}
         error={saveError}
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSave}>
           <Stack gap="md">
@@ -203,17 +227,20 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
               label={t("kb.education.institution")}
               required
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("institution")}
             />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <TextInput
                 label={t("kb.education.degree")}
                 dir="auto"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...form.getInputProps("degree")}
               />
               <TextInput
                 label={t("kb.education.field")}
                 dir="auto"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...form.getInputProps("field")}
               />
             </SimpleGrid>
@@ -234,6 +261,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
               dir="auto"
               autosize
               minRows={3}
+              maxLength={KB_LONG_MAX_LENGTH}
               {...form.getInputProps("description")}
             />
             <Group justify="flex-end" gap="sm" mt="xs">
@@ -263,6 +291,7 @@ export function EducationTab({ language, items, onReload }: EducationTabProps) {
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleDelete()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeletingTarget(null);
           setDeleteError(null);

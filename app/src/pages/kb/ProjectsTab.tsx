@@ -28,6 +28,10 @@ import { formatYearMonth, yearOf } from "../../format";
 import {
   extractErrorMessage,
   isDateRangeValid,
+  isTooLong,
+  isValidOptionalHttpUrl,
+  KB_LONG_MAX_LENGTH,
+  KB_SHORT_MAX_LENGTH,
   normalizeOptional,
   toMonthValue,
 } from "../../kb";
@@ -73,6 +77,8 @@ export function ProjectsTab({
     [positions],
   );
 
+  const maxLengthMsg = (max: number) => t("kb.common.maxLength", { max });
+
   const form = useForm({
     initialValues: {
       name: "",
@@ -83,7 +89,23 @@ export function ProjectsTab({
       description: "",
     },
     validate: {
-      name: (value) => (value.trim() ? null : t("kb.common.required")),
+      name: (value) => {
+        if (!value.trim()) return t("kb.common.required");
+        if (isTooLong(value, KB_SHORT_MAX_LENGTH)) {
+          return maxLengthMsg(KB_SHORT_MAX_LENGTH);
+        }
+        return null;
+      },
+      url: (value) =>
+        isValidOptionalHttpUrl(value)
+          ? isTooLong(value, KB_SHORT_MAX_LENGTH)
+            ? maxLengthMsg(KB_SHORT_MAX_LENGTH)
+            : null
+          : t("kb.common.invalidUrl"),
+      description: (value) =>
+        isTooLong(value, KB_LONG_MAX_LENGTH)
+          ? maxLengthMsg(KB_LONG_MAX_LENGTH)
+          : null,
       end_date: (value, values) =>
         isDateRangeValid(values.start_date, value)
           ? null
@@ -227,6 +249,7 @@ export function ProjectsTab({
         }}
         title={editing ? t("kb.projects.edit") : t("kb.projects.add")}
         error={saveError}
+        closeAriaLabel={t("kb.common.closeModal")}
       >
         <form onSubmit={handleSave}>
           <Stack gap="md">
@@ -234,12 +257,14 @@ export function ProjectsTab({
               label={t("kb.projects.name")}
               required
               dir="auto"
+              maxLength={KB_SHORT_MAX_LENGTH}
               {...form.getInputProps("name")}
             />
             <SimpleGrid cols={{ base: 1, sm: 2 }}>
               <TextInput
                 label={t("kb.common.url")}
-                dir="auto"
+                dir="ltr"
+                maxLength={KB_SHORT_MAX_LENGTH}
                 {...form.getInputProps("url")}
               />
               <Select
@@ -268,6 +293,7 @@ export function ProjectsTab({
               dir="auto"
               autosize
               minRows={3}
+              maxLength={KB_LONG_MAX_LENGTH}
               {...form.getInputProps("description")}
             />
             <Group justify="flex-end" gap="sm" mt="xs">
@@ -297,6 +323,7 @@ export function ProjectsTab({
         loading={deleting}
         error={deleteError}
         onConfirm={() => void handleDelete()}
+        closeAriaLabel={t("kb.common.closeModal")}
         onClose={() => {
           setDeletingTarget(null);
           setDeleteError(null);
