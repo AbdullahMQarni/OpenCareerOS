@@ -357,7 +357,9 @@ export const aiKeySet = (provider: AiProviderId, key: string) =>
   invoke<void>("ai_key_set", { provider, key });
 export const aiKeyClear = (provider: AiProviderId) =>
   invoke<void>("ai_key_clear", { provider });
-export const aiModels = () => invoke<AiModel[]>("ai_models");
+/** Lists models for `provider` (default: the saved one) with its stored key; `baseUrl` only applies to "local". */
+export const aiModels = (provider?: AiProviderId, baseUrl?: string | null) =>
+  invoke<AiModel[]>("ai_models", { provider, baseUrl });
 export const aiTest = () => invoke<AiTestResult>("ai_test");
 
 // Back-compat wrappers used by the Experience page.

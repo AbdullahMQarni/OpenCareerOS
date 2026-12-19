@@ -201,9 +201,36 @@ fn selected_config(state: &AiState) -> Result<ClientConfig, String> {
         api_key,
     })
 }
+/// Lists models for `provider` (default: the saved one) using its stored key. The
+/// form can ask before anything is saved; `base_url` is only honoured for `local`.
 #[tauri::command]
-pub async fn ai_models(state: State<'_, AiState>) -> Result<Vec<ModelInfo>, String> {
-    let cfg = selected_config(&state)?;
+pub async fn ai_models(
+    state: State<'_, AiState>,
+    provider: Option<ProviderId>,
+    base_url: Option<String>,
+) -> Result<Vec<ModelInfo>, String> {
+    let mut cfg = match provider {
+        None => selected_config(&state)?,
+        Some(p) => {
+            let api_key = state.secrets.get(p).map_err(|e| e.to_string())?;
+            if p.needs_key() && api_key.is_none() {
+                return Err("No key saved; add your API key for the selected provider".into());
+            }
+            ClientConfig {
+                provider: p,
+                model: String::new(),
+                base_url: None,
+                api_key,
+            }
+        }
+    };
+    if provider.is_some() && cfg.provider == ProviderId::Local {
+        cfg.base_url = base_url.filter(|u| !u.trim().is_empty());
+    }
+    // Listing models does not depend on the model; build_client only needs a non-empty one.
+    if cfg.model.trim().is_empty() {
+        cfg.model = "-".into();
+    }
     tauri::async_runtime::spawn_blocking(move || {
         build_client(cfg)
             .and_then(|c| c.list_models())

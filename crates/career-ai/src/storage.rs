@@ -66,7 +66,14 @@ fn atomic_save(path: &Path, value: &impl Serialize) -> Result<(), AiError> {
         file.write_all(&bytes)?;
         file.sync_all()?;
         drop(file);
-        fs::rename(&tmp, path)
+        match fs::rename(&tmp, path) {
+            // Virtualised or redirected app-data folders can refuse an in-place rename
+            // ("cannot move the file to a different disk drive"); copy over instead.
+            Err(e) if e.kind() == std::io::ErrorKind::CrossesDevices => {
+                fs::copy(&tmp, path).map(|_| ())
+            }
+            other => other,
+        }
     })();
     if result.is_err() {
         let _ = fs::remove_file(tmp);

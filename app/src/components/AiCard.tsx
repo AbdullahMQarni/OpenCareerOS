@@ -226,7 +226,7 @@ export function AiCard() {
   };
 
   const handleLoadModels = async () => {
-    if (!canLoadModels) {
+    if (!canLoadModels || !selectedProvider) {
       setModelsNotice({
         kind: "alert",
         text: t("aiCard.modelsNeedKey"),
@@ -236,7 +236,10 @@ export function AiCard() {
     setLoadingModels(true);
     setModelsNotice(null);
     try {
-      const list = await aiModels();
+      const list = await aiModels(
+        selectedProvider.id,
+        selectedProvider.id === "local" ? effectiveLocalBaseUrl : null,
+      );
       setLoadedModels(list);
       setModelsNotice({
         kind: "status",
