@@ -16,6 +16,8 @@ use tauri_plugin_dialog::DialogExt;
 struct DbState {
     db: Mutex<Db>,
     path: PathBuf,
+    /// User `.typ` templates; scanned on every list/render so new files show up without a restart.
+    templates_dir: PathBuf,
 }
 
 #[derive(Serialize)]
@@ -413,16 +415,43 @@ struct ImportReport {
     counts: std::collections::HashMap<String, usize>,
 }
 
-fn load_cv_document(app: &tauri::AppHandle, cv_id: &str) -> Result<career_pdf::CvDocument, String> {
+#[derive(Serialize)]
+struct TemplateList {
+    templates: Vec<career_pdf::Template>,
+    problems: Vec<career_pdf::TemplateProblem>,
+    folder: String,
+}
+
+#[tauri::command]
+fn template_list(state: State<'_, DbState>) -> TemplateList {
+    let (templates, problems) = career_pdf::all_templates(Some(&state.templates_dir));
+    TemplateList {
+        templates,
+        problems,
+        folder: state.templates_dir.to_string_lossy().into_owned(),
+    }
+}
+
+fn load_cv_document(
+    app: &tauri::AppHandle,
+    cv_id: &str,
+) -> Result<(career_pdf::CvDocument, career_pdf::Template), String> {
     let state = app.state::<DbState>();
     let db = state.db.lock().map_err(|e| e.to_string())?;
     let resolved = db.resolve_cv(cv_id).map_err(|e| e.to_string())?;
     let profile = db.get_profile().map_err(|e| e.to_string())?;
     let contacts = db.list_contacts().map_err(|e| e.to_string())?;
-    Ok(cv_document::to_document(
-        &resolved,
-        profile.as_ref(),
-        &contacts,
+    let template = career_pdf::find_template(Some(&state.templates_dir), &resolved.template_id)
+        .ok_or_else(|| {
+            format!(
+                "template {:?} not found in {}",
+                resolved.template_id,
+                state.templates_dir.display()
+            )
+        })?;
+    Ok((
+        cv_document::to_document(&resolved, profile.as_ref(), &contacts),
+        template,
     ))
 }
 
@@ -430,8 +459,8 @@ fn load_cv_document(app: &tauri::AppHandle, cv_id: &str) -> Result<career_pdf::C
 #[tauri::command]
 async fn cv_preview(app: tauri::AppHandle, cv_id: String) -> Result<Vec<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let document = load_cv_document(&app, &cv_id)?;
-        career_pdf::render_svg_pages(&document).map_err(|e| e.to_string())
+        let (document, template) = load_cv_document(&app, &cv_id)?;
+        career_pdf::render_svg_pages(&document, &template).map_err(|e| e.to_string())
     })
     .await
     .map_err(|e| e.to_string())?
@@ -440,7 +469,7 @@ async fn cv_preview(app: tauri::AppHandle, cv_id: String) -> Result<Vec<String>,
 #[tauri::command]
 async fn cv_export_pdf(app: tauri::AppHandle, cv_id: String) -> Result<Option<String>, String> {
     tauri::async_runtime::spawn_blocking(move || {
-        let document = load_cv_document(&app, &cv_id)?;
+        let (document, template) = load_cv_document(&app, &cv_id)?;
         let Some(file) = app
             .dialog()
             .file()
@@ -451,7 +480,7 @@ async fn cv_export_pdf(app: tauri::AppHandle, cv_id: String) -> Result<Option<St
             return Ok(None);
         };
         let path = file.into_path().map_err(|e| e.to_string())?;
-        let bytes = career_pdf::render_pdf(&document).map_err(|e| e.to_string())?;
+        let bytes = career_pdf::render_pdf(&document, &template).map_err(|e| e.to_string())?;
         std::fs::write(&path, bytes).map_err(|e| e.to_string())?;
         Ok(Some(path.to_string_lossy().into_owned()))
     })
@@ -528,9 +557,12 @@ pub fn run() {
             std::fs::create_dir_all(&directory)?;
             let path = directory.join("opencareeros.db");
             let db = career_core::open(&path)?;
+            let templates_dir = directory.join("templates");
+            std::fs::create_dir_all(&templates_dir)?;
             app.manage(DbState {
                 db: Mutex::new(db),
                 path,
+                templates_dir,
             });
             Ok(())
         })
@@ -556,6 +588,7 @@ pub fn run() {
             cv_item_delete,
             cv_resolve,
             application_snapshot,
+            template_list,
             cv_preview,
             cv_export_pdf,
             backup_export,

@@ -1,3 +1,7 @@
+// @name: ATS
+// @description: Single column, plain text order — safest for applicant tracking systems.
+// @languages: ar, en
+//
 // OpenCareerOS CV — single column, ATS-friendly, plain.
 // Every size and gap comes from d.layout (already clamped by career-pdf).
 #let d = json("data.json")

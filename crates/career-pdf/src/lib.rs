@@ -1,5 +1,11 @@
-//! Offline CV rendering with an embedded Typst template and fonts.
+//! Offline CV rendering with Typst templates and embedded fonts.
+mod templates;
 mod world;
+
+pub use templates::{
+    all_templates, builtin_templates, find_template, load_user_templates, Template,
+    TemplateProblem, DEFAULT_TEMPLATE_ID,
+};
 
 use serde::{Deserialize, Serialize};
 use typst_layout::PagedDocument;
@@ -132,8 +138,10 @@ pub enum RenderError {
     Serialization(#[from] serde_json::Error),
     #[error("an embedded font could not be loaded")]
     InvalidFont,
-    #[error("Typst compilation failed: {0}")]
-    Compilation(String),
+    #[error("template {template:?} does not support language {language:?}")]
+    TemplateLanguage { template: String, language: String },
+    #[error("template {template:?} failed to compile: {message}")]
+    Compilation { template: String, message: String },
     #[error("PDF export failed: {0}")]
     Export(String),
 }
@@ -176,15 +184,15 @@ fn normalize(value: &mut serde_json::Value, preserve: bool) {
 /// removed from data and template literals unless `preserve_diacritics` is set.
 /// The caller's document is never modified. Languages other than `ar` and `en`
 /// return [`RenderError::UnsupportedLanguage`].
-pub fn render_pdf(doc: &CvDocument) -> Result<Vec<u8>, RenderError> {
-    let document = compile(doc)?;
+pub fn render_pdf(doc: &CvDocument, template: &Template) -> Result<Vec<u8>, RenderError> {
+    let document = compile(doc, template)?;
     typst_pdf::pdf(&document, &typst_pdf::PdfOptions::default())
         .map_err(|errors| RenderError::Export(format!("{errors:?}")))
 }
 
 /// Same layout as [`render_pdf`], one standalone SVG document per page (for live preview).
-pub fn render_svg_pages(doc: &CvDocument) -> Result<Vec<String>, RenderError> {
-    let document = compile(doc)?;
+pub fn render_svg_pages(doc: &CvDocument, template: &Template) -> Result<Vec<String>, RenderError> {
+    let document = compile(doc, template)?;
     let options = typst_svg::SvgOptions::default();
     Ok(document
         .pages()
@@ -193,31 +201,35 @@ pub fn render_svg_pages(doc: &CvDocument) -> Result<Vec<String>, RenderError> {
         .collect())
 }
 
-fn compile(doc: &CvDocument) -> Result<PagedDocument, RenderError> {
+fn compile(doc: &CvDocument, template: &Template) -> Result<PagedDocument, RenderError> {
     if !matches!(doc.language.as_str(), "ar" | "en") {
         return Err(RenderError::UnsupportedLanguage(doc.language.clone()));
+    }
+    if !template.supports(&doc.language) {
+        return Err(RenderError::TemplateLanguage {
+            template: template.name.clone(),
+            language: doc.language.clone(),
+        });
     }
     let mut doc = doc.clone();
     doc.layout = doc.layout.clamped();
     let mut data = serde_json::to_value(&doc)?;
     normalize(&mut data, doc.preserve_diacritics);
-    let template = include_str!("../templates/cv.typ");
-    let template = if doc.preserve_diacritics {
-        template.to_owned()
+    let source = if doc.preserve_diacritics {
+        template.source.clone()
     } else {
-        strip_harakat(template)
+        strip_harakat(&template.source)
     };
-    let world = world::CvWorld::new(template, serde_json::to_vec(&data)?)?;
+    let world = world::CvWorld::new(source, serde_json::to_vec(&data)?)?;
     let document = typst::compile::<PagedDocument>(&world)
         .output
-        .map_err(|errors| {
-            RenderError::Compilation(
-                errors
-                    .iter()
-                    .map(|e| e.message.to_string())
-                    .collect::<Vec<_>>()
-                    .join("\n"),
-            )
+        .map_err(|errors| RenderError::Compilation {
+            template: template.name.clone(),
+            message: errors
+                .iter()
+                .map(|e| e.message.to_string())
+                .collect::<Vec<_>>()
+                .join("\n"),
         })?;
     Ok(document)
 }

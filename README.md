@@ -52,6 +52,9 @@ can cite multiple facts.
 
 ## Roadmap
 
+CV templates, including how to add your own `.typ` file, are described in
+[docs/templates.md](docs/templates.md).
+
 The MVP order that the project follows:
 
 1. Spike: verify Typst PDF and Android build assumptions.

@@ -268,6 +268,22 @@ export const cvItemDelete = (id: string) =>
 export const cvResolve = (cvId: string) =>
   invoke<ResolvedCv>("cv_resolve", { cvId });
 /** Opens a native save dialog; resolves to the saved path, or null if cancelled. */
+export interface CvTemplate {
+  /** Built-ins: "ats", "modern"; user files: "user:<file stem>". */
+  id: string;
+  name: string;
+  description: string;
+  languages: string[];
+  builtin: boolean;
+}
+export interface TemplateList {
+  templates: CvTemplate[];
+  /** User template files that could not be read. */
+  problems: { file: string; error: string }[];
+  /** Folder scanned for user `.typ` templates. */
+  folder: string;
+}
+export const templateList = () => invoke<TemplateList>("template_list");
 /** Renders the CV exactly as the PDF will look: one SVG document string per page. */
 export const cvPreview = (cvId: string) =>
   invoke<string[]>("cv_preview", { cvId });

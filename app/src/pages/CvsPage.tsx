@@ -27,6 +27,7 @@ import {
   type CvFactType,
   type CvItem,
   type CvLayout,
+  type CvTemplate,
   type CvVersion,
   cvCreate,
   cvExportPdf,
@@ -41,9 +42,11 @@ import {
   cvUpdate,
   DEFAULT_CV_LAYOUT,
   type KbEntity,
-  type NewCvVersion,
   kbList,
+  type NewCvVersion,
   type ResolvedCv,
+  type TemplateList,
+  templateList,
 } from "../api";
 import { EmptyState } from "../components/EmptyState";
 import { Hero } from "../components/Hero";
@@ -144,7 +147,9 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
   const [layoutSaving, setLayoutSaving] = useState(false);
   const [previewPages, setPreviewPages] = useState<string[]>([]);
   const [previewLoading, setPreviewLoading] = useState(false);
-  const [previewError, setPreviewError] = useState(false);
+  /** null = no error; otherwise the renderer's message (may be empty). */
+  const [previewError, setPreviewError] = useState<string | null>(null);
+  const [templates, setTemplates] = useState<TemplateList | null>(null);
 
   const layoutSaveTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const layoutDraftRef = useRef(layoutDraft);
@@ -187,14 +192,15 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
   const fetchPreview = useCallback(async (cvId: string) => {
     const requestId = ++previewRequestRef.current;
     setPreviewLoading(true);
-    setPreviewError(false);
+    setPreviewError(null);
     try {
       const pages = await cvPreview(cvId);
       if (requestId !== previewRequestRef.current) return;
       setPreviewPages(pages);
-    } catch {
+    } catch (error) {
       if (requestId !== previewRequestRef.current) return;
-      setPreviewError(true);
+      setPreviewPages([]); // a stale preview under the error would look current
+      setPreviewError(typeof error === "string" ? error : "");
     } finally {
       if (requestId === previewRequestRef.current) {
         setPreviewLoading(false);
@@ -207,11 +213,13 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
       setDetailLoading(true);
       setDetailError(false);
       try {
-        const [cvRows, items, resolvedCv] = await Promise.all([
+        const [cvRows, items, resolvedCv, templateRows] = await Promise.all([
           cvList(),
           cvItems(cvId),
           cvResolve(cvId),
+          templateList(),
         ]);
+        setTemplates(templateRows);
         const cv = cvRows.find((row) => row.id === cvId) ?? null;
         setSelectedCv(cv);
         setCvItemRows(items);
@@ -248,7 +256,7 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
     setExportError(null);
     setExportNotice(null);
     setPreviewPages([]);
-    setPreviewError(false);
+    setPreviewError(null);
     previewRequestRef.current += 1;
   };
 
@@ -339,6 +347,22 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
 
   const refreshDetail = async () => {
     if (selectedId) await loadDetail(selectedId);
+  };
+
+  const changeTemplate = async (templateId: string) => {
+    if (!selectedCv) return;
+    try {
+      await cvUpdate(
+        selectedCv.id,
+        newCvVersionPayload(
+          { ...selectedCv, template_id: templateId },
+          layoutDraftRef.current,
+        ),
+      );
+      await refreshDetail();
+    } catch {
+      setDetailError(true);
+    }
   };
 
   const togglePreserve = async (checked: boolean) => {
@@ -596,6 +620,54 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
     </Box>
   );
 
+  const renderTemplatePicker = () => {
+    if (!templates || !selectedCv) return null;
+    const cvLanguage = selectedCv.language;
+    // "" / "default" are legacy ids for the default ATS template.
+    const current = ["", "default"].includes(selectedCv.template_id)
+      ? "ats"
+      : selectedCv.template_id;
+    const label = (tpl: CvTemplate) =>
+      tpl.builtin ? tpl.name : `${tpl.name} — ${t("cvPage.templateUser")}`;
+    const selected = templates.templates.find((tpl) => tpl.id === current);
+    return (
+      <Box>
+        <Select
+          label={t("cvPage.template")}
+          value={current}
+          allowDeselect={false}
+          onChange={(v) => v && v !== current && void changeTemplate(v)}
+          data={[
+            ...templates.templates.map((tpl) => ({
+              value: tpl.id,
+              label: label(tpl),
+              disabled: !tpl.languages.includes(cvLanguage),
+            })),
+            // Keep a missing user template visible so the error makes sense.
+            ...(selected ? [] : [{ value: current, label: current }]),
+          ]}
+          description={selected?.description || undefined}
+        />
+        <Text size="xs" c="var(--ocos-text-muted)" mt="xs">
+          {t("cvPage.templateFolder")}{" "}
+          <Text
+            span
+            ff="monospace"
+            size="xs"
+            style={{ wordBreak: "break-all" }}
+          >
+            {templates.folder}
+          </Text>
+        </Text>
+        {templates.problems.map((p) => (
+          <Text key={p.file} size="xs" c="var(--ocos-danger)" mt={4}>
+            {p.file}: {p.error}
+          </Text>
+        ))}
+      </Box>
+    );
+  };
+
   const renderLayoutPanel = () => (
     <Paper p="lg" radius="lg" style={{ backgroundColor: "var(--ocos-paper)" }}>
       <Group justify="space-between" mb="md" wrap="wrap">
@@ -607,6 +679,7 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
         </Button>
       </Group>
       <Stack gap="lg">
+        {renderTemplatePicker()}
         {renderLayoutSlider(
           t("cvPage.layoutFontSize"),
           layoutDraft.font_size_pt,
@@ -705,7 +778,7 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
         </Group>
       </Group>
 
-      {previewError && (
+      {previewError !== null && (
         <Alert
           role="alert"
           radius="md"
@@ -716,10 +789,20 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
           }}
         >
           {t("cvPage.previewError")}
+          {previewError && (
+            <Text
+              size="xs"
+              mt="xs"
+              ff="monospace"
+              style={{ whiteSpace: "pre-wrap", wordBreak: "break-word" }}
+            >
+              {previewError}
+            </Text>
+          )}
         </Alert>
       )}
 
-      {previewPages.length === 0 && !previewLoading && !previewError ? (
+      {previewPages.length === 0 && !previewLoading && previewError === null ? (
         <Text size="sm" c="var(--ocos-text-muted)">
           {t("cvPage.previewLoading")}
         </Text>
