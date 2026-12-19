@@ -24,7 +24,7 @@ MIT licensed. Arabic and English, with proper RTL and LTR layout.
 
 ## Status
 
-Early releases. The desktop app (Windows, Linux, macOS) is built from this
+Early releases. The desktop app (Windows, Linux) is built from this
 repo and published on
 [GitHub Releases](https://github.com/AbdullahMQarni/OpenCareerOS/releases).
 An Android project is generated under `app/src-tauri/gen/android` (debug APK
@@ -32,8 +32,9 @@ builds from source, see below); iOS is not started.
 
 ## Install
 
-Download the Windows (`.msi` / `.exe`), Linux (`.deb` / `.rpm` / `.AppImage`)
-or macOS (`.dmg`) installer from GitHub Releases. The app only checks for
+Download the Windows (`.msi` / `.exe`) or Linux (`.deb` / `.rpm` / `.AppImage`)
+installer from GitHub Releases. There is no macOS build for now; it can be
+added if people ask (open an issue). The app only checks for
 updates when you press the update button in Settings. Android: build from
 source (below).
 

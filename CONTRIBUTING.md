@@ -41,8 +41,8 @@ A release bumps the version in all of: `app/package.json`,
 `app/package-lock.json` (two entries), `app/src-tauri/tauri.conf.json`,
 `app/src-tauri/Cargo.toml` and the `opencareeros` entry in `Cargo.lock`. Commit
 `chore(release): vX.Y.Z — <what>`, tag `vX.Y.Z`, push `main` and the tag;
-`release.yml` builds the installers and the signed updater manifest
-(`latest.json`). It needs the repo secrets `TAURI_SIGNING_PRIVATE_KEY` and
+`release.yml` builds the Windows and Linux installers and the signed updater
+manifest (`latest.json`); macOS is not built. It needs the repo secrets `TAURI_SIGNING_PRIVATE_KEY` and
 `TAURI_SIGNING_PRIVATE_KEY_PASSWORD`.
 
 ## Arabic and RTL

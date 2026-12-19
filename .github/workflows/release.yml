@@ -95,16 +95,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: gh api -X PATCH "repos/$GITHUB_REPOSITORY/releases/${{ needs.create-release.outputs.release_id }}" -F draft=false -F make_latest=true --silent
 
-  # macOS is lowest priority (few expected users): it starts only after Windows
-  # and Linux have published, and adds its files to the public release.
-  build-macos:
-    name: Build (${{ matrix.platform }})
-    needs: [create-release, publish]
-    strategy:
-      matrix:
-        include:
-          - platform: macos-latest
-            args: "--target universal-apple-darwin"
-    runs-on: ${{ matrix.platform }}
-    timeout-minutes: 60
-    steps: *build-steps
+  # macOS is not built: few expected users. To add it, restore a `build-macos`
+  # job that runs the same steps (&build-steps) on macos-latest with
+  # `--target universal-apple-darwin` and `needs: [create-release, publish]`.
