@@ -487,6 +487,9 @@ export type AgentStep =
       result_summary: string;
       action_id: string | null;
       ui_action: UiAction | null;
+      sent_to_provider?: boolean;
+      /** Set after a successful `remember` tool; used for memory_delete undo in chat. */
+      memory_id?: string | null;
     };
 
 export interface PendingCall {
@@ -512,6 +515,8 @@ export interface AgentTurn {
   usage: AgentUsage;
   model: string;
   host: string;
+  /** Human-readable summary of career data sent to the provider this turn. */
+  data_shared?: string[];
 }
 
 export interface AgentDecision {
@@ -553,6 +558,57 @@ export const agentActions = (limit: number) =>
 
 export const agentUndo = (actionId: string) =>
   invoke<AgentUndoResult>("agent_undo", { actionId });
+
+export type MemoryKind = "user_profile" | "agent_note";
+
+export interface MemoryEntry {
+  id: string;
+  kind: MemoryKind;
+  text: string;
+  status: "proposed" | "active";
+  source: string;
+  created_at: string;
+  updated_at: string;
+}
+
+export const memoryList = () => invoke<MemoryEntry[]>("memory_list");
+
+export const memoryUpdate = (id: string, text: string) =>
+  invoke<void>("memory_update", { id, text });
+
+export const memoryDelete = (id: string) =>
+  invoke<void>("memory_delete", { id });
+
+export const memoryClear = () => invoke<void>("memory_clear");
+
+export type PlaybookSource = "bundled" | "user" | "proposed";
+
+export interface PlaybookInfo {
+  name: string;
+  description: string;
+  tools: string[];
+  source: PlaybookSource;
+}
+
+export interface PlaybookProblem {
+  file: string;
+  error: string;
+}
+
+export interface PlaybooksListResult {
+  playbooks: PlaybookInfo[];
+  problems: PlaybookProblem[];
+  folder: string;
+}
+
+export const playbooksList = () =>
+  invoke<PlaybooksListResult>("playbooks_list");
+
+export const skillApprove = (name: string) =>
+  invoke<void>("skill_approve", { name });
+
+export const skillReject = (name: string) =>
+  invoke<void>("skill_reject", { name });
 
 // Back-compat wrappers used by the Experience page.
 export const listPositions = () => kbList("positions");

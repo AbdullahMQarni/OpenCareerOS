@@ -31,6 +31,7 @@ export interface TurnSegmentView {
   status: AgentTurn["status"];
   error: string | null;
   pending: PendingCall[];
+  dataShared: string[];
 }
 
 /** Slice of a turn used for chat log rendering. */
@@ -44,6 +45,7 @@ export function reduceTurnToSegment(turn: AgentTurn): TurnSegmentView {
     status: turn.status,
     error: turn.error,
     pending: turn.pending,
+    dataShared: turn.data_shared ?? [],
   };
 }
 
@@ -170,14 +172,14 @@ export function applyApproveCall(
 
 export function applyApproveAll(
   state: ConfirmationUiState,
+  pending: PendingCall[],
 ): ConfirmationUiState {
   const perCall = { ...state.perCall };
-  const destructiveArmed = { ...state.destructiveArmed };
-  for (const id of Object.keys(perCall)) {
-    perCall[id] = "approved";
-    destructiveArmed[id] = true;
+  for (const call of pending) {
+    if (call.risk === "destructive") continue;
+    perCall[call.call_id] = "approved";
   }
-  return { perCall, destructiveArmed };
+  return { perCall, destructiveArmed: { ...state.destructiveArmed } };
 }
 
 export function applyDenyAll(state: ConfirmationUiState): ConfirmationUiState {

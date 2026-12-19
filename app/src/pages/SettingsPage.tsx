@@ -21,7 +21,9 @@ import {
   type ImportReport,
 } from "../api";
 import { AiCard } from "../components/AiCard";
+import { AssistantMemoryCard } from "../components/AssistantMemoryCard";
 import { Hero } from "../components/Hero";
+import { PlaybooksSkillsCard } from "../components/PlaybooksSkillsCard";
 import { UpdateCard } from "../components/UpdateCard";
 import { formatNumber } from "../format";
 import { resolveLanguage } from "../language";
@@ -251,6 +253,10 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
               </Group>
             </Stack>
           </Box>
+
+          <AssistantMemoryCard />
+
+          <PlaybooksSkillsCard />
 
           <UpdateCard />
 

@@ -36,6 +36,7 @@ import {
   aiProviders,
   aiSettingsGet,
   type ContextPreview,
+  memoryDelete,
 } from "../api";
 import {
   CHAT_MAX_CONTENT_CHARS,
@@ -158,6 +159,9 @@ export function AssistantPage({
   const [undoneActionIds, setUndoneActionIds] = useState<Set<string>>(
     () => new Set(),
   );
+  const [undoneMemoryIds, setUndoneMemoryIds] = useState<Set<string>>(
+    () => new Set(),
+  );
   const [undoFlash, setUndoFlash] = useState<Record<string, string>>({});
 
   const [previewOpen, setPreviewOpen] = useState(false);
@@ -172,6 +176,7 @@ export function AssistantPage({
   const logEndRef = useRef<HTMLDivElement>(null);
   const composerRef = useRef<HTMLTextAreaElement>(null);
   const inflightRef = useRef(0);
+  const cancelledRunRef = useRef(false);
   const firstApproveRef = useRef<HTMLButtonElement>(null);
 
   const aiReady = useMemo(
@@ -244,7 +249,11 @@ export function AssistantPage({
   }, [busy]);
 
   const ingestTurn = useCallback((turn: AgentTurn) => {
-    setSessionId(turn.session_id);
+    if (!cancelledRunRef.current) {
+      setSessionId(turn.session_id);
+    } else {
+      cancelledRunRef.current = false;
+    }
     setReplyHost(turn.host);
     const segment = reduceTurnToSegment(turn);
     const segmentId = crypto.randomUUID();
@@ -340,17 +349,21 @@ export function AssistantPage({
   }, [busy, retryPayload, runAgentSend]);
 
   const handleCancelRun = useCallback(async () => {
-    inflightRef.current += 1;
-    if (sessionId) {
+    const cancelledSession = sessionId;
+    if (cancelledSession) {
       try {
-        await agentCancel(sessionId);
+        await agentCancel(cancelledSession);
       } catch {
         // Best-effort cancel.
       }
     }
+    cancelledRunRef.current = true;
+    setSessionId(null);
+    setRetryPayload((prev) => (prev ? { ...prev, sessionId: null } : prev));
     setBusy(false);
     setTurnError(t("assistantPage.agent.cancelled"));
-  }, [sessionId, t]);
+    await refreshActionLog();
+  }, [refreshActionLog, sessionId, t]);
 
   const submitConfirmation = useCallback(async () => {
     if (!confirmation || busy) return;
@@ -397,6 +410,29 @@ export function AssistantPage({
       }
     },
     [refreshActionLog],
+  );
+
+  const handleMemoryUndo = useCallback(
+    async (memoryId: string) => {
+      const key = `memory:${memoryId}`;
+      setActionUndoBusy(key);
+      try {
+        await memoryDelete(memoryId);
+        setUndoneMemoryIds((prev) => new Set(prev).add(memoryId));
+        setUndoFlash((prev) => ({
+          ...prev,
+          [key]: t("assistantPage.agent.memoryUndone"),
+        }));
+      } catch (err) {
+        setUndoFlash((prev) => ({
+          ...prev,
+          [key]: invokeErrorMessage(err),
+        }));
+      } finally {
+        setActionUndoBusy(null);
+      }
+    },
+    [t],
   );
 
   const handleComposerKeyDown = (
@@ -539,11 +575,14 @@ export function AssistantPage({
       >
         {t("assistantPage.previewButton")}
       </Button>
-      {contextMode !== "none" && (
+      {contextMode !== "none" ? (
         <Text size="xs" c="var(--ocos-text-muted)" dir="auto">
           {t("assistantPage.contextNotice", { host: disclosureHost })}
         </Text>
-      )}
+      ) : null}
+      <Text size="xs" c="var(--ocos-text-muted)" dir="auto">
+        {t("assistantPage.toolsDisclosure", { host: disclosureHost })}
+      </Text>
       <AgentActionsLog
         actions={actionLog}
         t={t}
@@ -694,11 +733,14 @@ export function AssistantPage({
                       <Box style={{ maxWidth: "min(100%, 900px)", flex: 1 }}>
                         <AgentSegmentBlock
                           segment={entry.segment}
+                          disclosureHost={disclosureHost}
                           t={t}
                           onNavigate={onNavigate}
                           onPreviewCv={onPreviewCv}
                           onUndoTool={(id) => void handleUndo(id)}
+                          onUndoMemory={(id) => void handleMemoryUndo(id)}
                           undoneActionIds={undoneActionIds}
+                          undoneMemoryIds={undoneMemoryIds}
                           undoFlash={undoFlash}
                         />
                         {entry.segment.reply ? (

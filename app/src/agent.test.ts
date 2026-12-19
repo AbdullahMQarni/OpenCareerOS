@@ -250,8 +250,10 @@ describe("confirmation state machine", () => {
     expect(state.perCall.w).toBe("denied");
 
     state = initConfirmationState(pending);
-    state = applyApproveAll(state);
-    expect(confirmationReadyToSubmit(pending, state)).toBe(true);
+    state = applyApproveAll(state, pending);
+    expect(state.perCall.w).toBe("approved");
+    expect(state.perCall.d).toBe("pending");
+    expect(confirmationReadyToSubmit(pending, state)).toBe(false);
 
     state = initConfirmationState(pending);
     state = applyDenyAll(state);
@@ -259,5 +261,36 @@ describe("confirmation state machine", () => {
       { call_id: "w", approve: false },
       { call_id: "d", approve: false },
     ]);
+  });
+
+  test("approve all skips destructive calls", () => {
+    const onlyDestructive: PendingCall[] = [
+      {
+        call_id: "d",
+        tool: "delete",
+        label: "Delete",
+        risk: "destructive",
+        summary: "remove",
+        changes: [],
+      },
+    ];
+    let state = initConfirmationState(onlyDestructive);
+    state = applyApproveAll(state, onlyDestructive);
+    expect(state.perCall.d).toBe("pending");
+    expect(state.destructiveArmed.d).toBeUndefined();
+    expect(confirmationReadyToSubmit(onlyDestructive, state)).toBe(false);
+  });
+});
+
+describe("reduceTurnToSegment data_shared", () => {
+  test("maps optional data_shared", () => {
+    const seg = reduceTurnToSegment(
+      sampleTurn({ data_shared: ["Applications (3)", "Skills (12)"] }),
+    );
+    expect(seg.dataShared).toEqual(["Applications (3)", "Skills (12)"]);
+  });
+
+  test("defaults data_shared to empty", () => {
+    expect(reduceTurnToSegment(sampleTurn()).dataShared).toEqual([]);
   });
 });

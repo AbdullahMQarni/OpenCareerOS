@@ -41,18 +41,22 @@ const TOOL_STATUS_ICON: Record<"ok" | "denied" | "error", string> = {
 
 function ToolStepCard({
   step,
+  disclosureHost,
   t,
   onNavigate,
   onPreviewCv,
   onUndo,
+  onMemoryUndo,
   undoDisabled,
   undoMessage,
 }: {
   step: Extract<AgentStep, { kind: "tool" }>;
+  disclosureHost: string;
   t: TFunction;
   onNavigate: (page: ActionPage) => void;
   onPreviewCv?: (cvId: string) => void;
   onUndo?: (actionId: string) => void;
+  onMemoryUndo?: (memoryId: string) => void;
   undoDisabled?: boolean;
   undoMessage?: string | null;
 }) {
@@ -74,9 +78,16 @@ function ToolStepCard({
           {TOOL_STATUS_ICON[step.status]}
         </Text>
         <Stack gap={4} style={{ flex: 1, minWidth: 0 }}>
-          <Text size="sm" fw={600} dir="auto">
-            {label}
-          </Text>
+          <Group gap="xs" wrap="wrap">
+            <Text size="sm" fw={600} dir="auto">
+              {label}
+            </Text>
+            {step.sent_to_provider ? (
+              <Badge size="xs" variant="outline" color="gray">
+                {t("assistantPage.agent.sentToHost", { host: disclosureHost })}
+              </Badge>
+            ) : null}
+          </Group>
           {step.args_summary ? (
             <Text size="xs" c="var(--ocos-text-muted)" dir="auto">
               {step.args_summary}
@@ -158,9 +169,46 @@ function ToolStepCard({
               {undoMessage}
             </Text>
           ) : null}
+          {step.tool === "remember" &&
+          step.status === "ok" &&
+          step.memory_id &&
+          onMemoryUndo ? (
+            <Group gap="xs" mt={4} role="status">
+              <Text size="xs" dir="auto">
+                {t("assistantPage.agent.memoryUpdated")}
+              </Text>
+              <Button
+                type="button"
+                variant="light"
+                size="compact-xs"
+                disabled={undoDisabled}
+                onClick={() => onMemoryUndo(step.memory_id as string)}
+              >
+                {t("assistantPage.agent.undo")}
+              </Button>
+            </Group>
+          ) : null}
         </Stack>
       </Group>
     </Paper>
+  );
+}
+
+function DataSharedList({ items, t }: { items: string[]; t: TFunction }) {
+  if (items.length === 0) return null;
+  return (
+    <Stack gap={4} mt="xs">
+      <Text size="xs" fw={600} c="var(--ocos-text-muted)">
+        {t("assistantPage.agent.dataSharedTitle")}
+      </Text>
+      <Box component="ul" m={0} pl="1.1rem" style={{ fontSize: "12px" }}>
+        {items.map((line) => (
+          <li key={line} dir="auto" style={{ marginBottom: 4 }}>
+            {line}
+          </li>
+        ))}
+      </Box>
+    </Stack>
   );
 }
 
@@ -207,19 +255,25 @@ function BlockStepCard({
 
 export function AgentSegmentBlock({
   segment,
+  disclosureHost,
   t,
   onNavigate,
   onPreviewCv,
   onUndoTool,
+  onUndoMemory,
   undoneActionIds,
+  undoneMemoryIds,
   undoFlash,
 }: {
   segment: TurnSegmentView;
+  disclosureHost: string;
   t: TFunction;
   onNavigate: (page: ActionPage) => void;
   onPreviewCv?: (cvId: string) => void;
   onUndoTool?: (actionId: string) => void;
+  onUndoMemory?: (memoryId: string) => void;
   undoneActionIds: Set<string>;
+  undoneMemoryIds: Set<string>;
   undoFlash: Record<string, string>;
 }) {
   const items: DisplayStepItem[] = segment.steps;
@@ -248,22 +302,38 @@ export function AgentSegmentBlock({
           );
         }
         const actionId = item.step.action_id;
+        const memoryId = item.step.memory_id;
         return (
           <ToolStepCard
             key={item.step.call_id}
             step={item.step}
+            disclosureHost={disclosureHost}
             t={t}
             onNavigate={onNavigate}
             onPreviewCv={onPreviewCv}
             onUndo={onUndoTool}
-            undoDisabled={!actionId || undoneActionIds.has(actionId)}
-            undoMessage={actionId ? undoFlash[actionId] : null}
+            onMemoryUndo={onUndoMemory}
+            undoDisabled={
+              actionId
+                ? undoneActionIds.has(actionId)
+                : memoryId
+                  ? undoneMemoryIds.has(memoryId)
+                  : false
+            }
+            undoMessage={
+              actionId
+                ? undoFlash[actionId]
+                : memoryId
+                  ? undoFlash[`memory:${memoryId}`]
+                  : null
+            }
           />
         );
       })}
       {segment.reply ? (
         <>
           <RichMessage text={segment.reply} onNavigate={onNavigate} />
+          <DataSharedList items={segment.dataShared} t={t} />
           <UsageFooter segment={segment} t={t} />
         </>
       ) : null}
@@ -406,7 +476,7 @@ export function AgentConfirmationPanel({
           type="button"
           size="sm"
           variant="light"
-          onClick={() => onChangeState(applyApproveAll(state))}
+          onClick={() => onChangeState(applyApproveAll(state, pending))}
         >
           {t("assistantPage.agent.approveAll")}
         </Button>

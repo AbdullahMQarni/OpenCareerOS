@@ -188,7 +188,41 @@
     "archiveImportSuccess": "Full backup restored.",
     "archiveImportError": "Could not restore full backup. If a file could not be written, data may already have been restored and some templates may be missing. Check file permissions and try again.",
     "archiveImportConfirmTitle": "Restore full backup?",
-    "archiveImportConfirmBody": "This replaces all current data and overwrites templates with the same name. Other existing templates are kept. This cannot be undone."
+    "archiveImportConfirmBody": "This replaces all current data and overwrites templates with the same name. Other existing templates are kept. This cannot be undone.",
+    "memory": {
+      "title": "Assistant memory",
+      "intro": "Facts the assistant keeps about you between chats. They are injected as data, not as instructions.",
+      "aboutMe": "About me",
+      "assistantNotes": "Assistant notes",
+      "charBudget": "{{used}} / {{max}} characters",
+      "emptyKind": "Nothing saved yet.",
+      "save": "Save",
+      "delete": "Delete",
+      "forgetAll": "Forget everything",
+      "loadError": "Could not load assistant memory.",
+      "invalidText": "Enter between 1 and 500 characters.",
+      "saveSuccess": "Memory updated.",
+      "deleteSuccess": "Entry removed.",
+      "clearSuccess": "All assistant memory cleared.",
+      "clearConfirmTitle": "Forget all assistant memory?",
+      "clearConfirmBody": "This removes every saved note and profile line the assistant uses. It cannot be undone."
+    },
+    "playbooks": {
+      "title": "Playbooks & skills",
+      "intro": "Guided workflows and custom skills available to the assistant.",
+      "sourceBundled": "Bundled",
+      "sourceUser": "Your skills",
+      "sourceProposed": "Proposals",
+      "folder": "Custom skills folder: {{path}}",
+      "problemsTitle": "Could not load some skill files",
+      "empty": "No playbooks or skills found.",
+      "toolsLabel": "Allowed tools",
+      "approve": "Approve",
+      "reject": "Reject",
+      "approveSuccess": "Approved skill “{{name}}”.",
+      "rejectSuccess": "Rejected proposal “{{name}}”.",
+      "loadError": "Could not load playbooks and skills."
+    }
   },
   "aiCard": {
     "title": "AI assistant",
@@ -266,6 +300,7 @@
     "contextProfile": "Profile & skills",
     "contextAll": "Everything (incl. contact details)",
     "contextNotice": "These facts will be sent to {{host}} with every message.",
+    "toolsDisclosure": "When the assistant uses tools, what it reads (e.g. your applications) is sent to {{host}}.",
     "previewButton": "Show what will be sent",
     "previewTitle": "Context preview",
     "previewLoading": "Loading preview…",
@@ -306,7 +341,11 @@
       "actionsHide": "Hide agent activity",
       "actionsEmpty": "No actions recorded yet.",
       "openCvPreview": "Open CV",
-      "blockInvalid": "Could not show this result block."
+      "blockInvalid": "Could not show this result block.",
+      "sentToHost": "sent to {{host}}",
+      "dataSharedTitle": "Sent to the provider this turn",
+      "memoryUpdated": "Memory updated",
+      "memoryUndone": "Memory entry removed."
     },
     "playbooks": {
       "sectionTitle": "Playbooks",
