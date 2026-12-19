@@ -244,6 +244,8 @@ export interface ResolvedCv {
 export const cvList = () => invoke<CvVersion[]>("cv_list");
 export const cvCreate = (input: NewCvVersion) =>
   invoke<CvVersion>("cv_create", { input });
+export const cvDuplicate = (id: string, name: string) =>
+  invoke<CvVersion>("cv_duplicate", { id, name });
 export const cvUpdate = (id: string, input: NewCvVersion) =>
   invoke<CvVersion>("cv_update", { id, input });
 export const cvDelete = (id: string) => invoke<void>("cv_delete", { id });

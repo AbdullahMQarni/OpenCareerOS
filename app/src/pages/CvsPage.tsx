@@ -30,6 +30,8 @@ import {
   type CvTemplate,
   type CvVersion,
   cvCreate,
+  cvDelete,
+  cvDuplicate,
   cvExportPdf,
   cvItemAdd,
   cvItemDelete,
@@ -124,6 +126,11 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
   const [createOpen, setCreateOpen] = useState(false);
   const [creating, setCreating] = useState(false);
   const [createFailed, setCreateFailed] = useState(false);
+  const [versionModal, setVersionModal] = useState<"rename" | "delete" | null>(
+    null,
+  );
+  const [versionBusy, setVersionBusy] = useState(false);
+  const [versionError, setVersionError] = useState(false);
 
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [selectedCv, setSelectedCv] = useState<CvVersion | null>(null);
@@ -160,6 +167,13 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
 
   const createForm = useForm({
     initialValues: { name: "", language: "ar" as "ar" | "en" },
+    validate: {
+      name: (v) => (v.trim() ? null : t("cvPage.nameRequired")),
+    },
+  });
+
+  const renameForm = useForm({
+    initialValues: { name: "" },
     validate: {
       name: (v) => (v.trim() ? null : t("cvPage.nameRequired")),
     },
@@ -347,6 +361,82 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
 
   const refreshDetail = async () => {
     if (selectedId) await loadDetail(selectedId);
+  };
+
+  const clearLayoutSaveTimer = () => {
+    if (layoutSaveTimerRef.current) {
+      clearTimeout(layoutSaveTimerRef.current);
+      layoutSaveTimerRef.current = null;
+    }
+  };
+
+  const renameCv = renameForm.onSubmit(async ({ name }) => {
+    const cv = selectedCvRef.current;
+    if (!cv || versionBusy || layoutSaving) return;
+    setVersionBusy(true);
+    setVersionError(false);
+    clearLayoutSaveTimer();
+    try {
+      const updated = await cvUpdate(
+        cv.id,
+        newCvVersionPayload(
+          { ...cv, name: name.trim() },
+          layoutDraftRef.current,
+        ),
+      );
+      selectedCvRef.current = updated;
+      setSelectedCv(updated);
+      setVersionModal(null);
+      await refreshDetail();
+    } catch {
+      setVersionError(true);
+    } finally {
+      setVersionBusy(false);
+    }
+  });
+
+  const duplicateCv = async () => {
+    const cv = selectedCvRef.current;
+    if (!cv || versionBusy || layoutSaving) return;
+    setVersionBusy(true);
+    setDetailError(false);
+    try {
+      // Flush a pending layout edit before copying the stored version.
+      if (layoutSaveTimerRef.current) {
+        clearLayoutSaveTimer();
+        const updated = await cvUpdate(
+          cv.id,
+          newCvVersionPayload(cv, layoutDraftRef.current),
+        );
+        selectedCvRef.current = updated;
+        setSelectedCv(updated);
+      }
+      const copy = await cvDuplicate(
+        cv.id,
+        t("cvPage.copyName", { name: cv.name }),
+      );
+      openCv(copy.id);
+    } catch {
+      setDetailError(true);
+    } finally {
+      setVersionBusy(false);
+    }
+  };
+
+  const deleteCv = async () => {
+    if (!selectedId || versionBusy || layoutSaving) return;
+    setVersionBusy(true);
+    setVersionError(false);
+    clearLayoutSaveTimer();
+    try {
+      await cvDelete(selectedId);
+      setVersionModal(null);
+      backToList();
+    } catch {
+      setVersionError(true);
+    } finally {
+      setVersionBusy(false);
+    }
   };
 
   const changeTemplate = async (templateId: string) => {
@@ -838,8 +928,8 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
   );
 
   const detailView = selectedId && (
-    <Stack gap="xl">
-      <Button variant="outline" onClick={backToList}>
+    <Stack gap="xl" inert={versionBusy}>
+      <Button variant="outline" disabled={versionBusy} onClick={backToList}>
         {t("cvPage.backToList")}
       </Button>
 
@@ -893,9 +983,41 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
                 <Title order={2}>{selectedCv.name}</Title>
                 <Tag>{languageTag(selectedCv.language)}</Tag>
               </Stack>
-              <Button loading={exporting} onClick={() => void handleExport()}>
-                {t("cvPage.exportPdf")}
-              </Button>
+              <Group gap="sm">
+                <Button
+                  variant="outline"
+                  disabled={versionBusy || layoutSaving}
+                  onClick={() => {
+                    renameForm.setValues({ name: selectedCv.name });
+                    renameForm.clearErrors();
+                    setVersionError(false);
+                    setVersionModal("rename");
+                  }}
+                >
+                  {t("cvPage.rename")}
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={versionBusy || layoutSaving}
+                  onClick={() => void duplicateCv()}
+                >
+                  {t("cvPage.duplicate")}
+                </Button>
+                <Button
+                  variant="outline"
+                  color="red"
+                  disabled={versionBusy || layoutSaving}
+                  onClick={() => {
+                    setVersionError(false);
+                    setVersionModal("delete");
+                  }}
+                >
+                  {t("cvPage.delete")}
+                </Button>
+                <Button loading={exporting} onClick={() => void handleExport()}>
+                  {t("cvPage.exportPdf")}
+                </Button>
+              </Group>
             </Group>
 
             <Switch
@@ -1094,6 +1216,69 @@ export function CvsPage({ greetingLine, topSlot }: PageProps) {
       )}
 
       {selectedId ? detailView : listView}
+
+      <Modal
+        opened={versionModal !== null}
+        onClose={() => {
+          if (!versionBusy) setVersionModal(null);
+        }}
+        closeOnClickOutside={!versionBusy}
+        closeOnEscape={!versionBusy}
+        withCloseButton={!versionBusy}
+        title={t(versionModal === "delete" ? "cvPage.delete" : "cvPage.rename")}
+        radius="lg"
+        styles={modalSurface}
+      >
+        <form
+          onSubmit={(event) => {
+            if (versionModal === "rename") {
+              void renameCv(event);
+            } else {
+              event.preventDefault();
+              void deleteCv();
+            }
+          }}
+        >
+          <Stack gap="md">
+            {versionError && (
+              <Alert role="alert" color="red" radius="md">
+                {t("cvPage.saveError")}
+              </Alert>
+            )}
+            {versionModal === "rename" ? (
+              <TextInput
+                label={t("cvPage.cvName")}
+                required
+                dir="auto"
+                disabled={versionBusy}
+                {...renameForm.getInputProps("name")}
+              />
+            ) : (
+              <Text>
+                {t("cvPage.deleteConfirm", { name: selectedCv?.name })}
+              </Text>
+            )}
+            <Group justify="flex-end" gap="sm">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={versionBusy}
+                onClick={() => setVersionModal(null)}
+              >
+                {t("cvPage.cancel")}
+              </Button>
+              <Button
+                type="submit"
+                color={versionModal === "delete" ? "red" : undefined}
+                loading={versionBusy}
+                disabled={layoutSaving}
+              >
+                {t(versionModal === "delete" ? "cvPage.delete" : "cvPage.save")}
+              </Button>
+            </Group>
+          </Stack>
+        </form>
+      </Modal>
 
       <Modal
         opened={createOpen}

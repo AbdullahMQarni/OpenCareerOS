@@ -79,6 +79,119 @@ fn cv_override_isolated_between_cvs() {
 }
 
 #[test]
+fn duplicated_cv_preserves_content_and_isolates_edits() {
+    let db = open_in_memory().unwrap();
+    let pos = db
+        .create_position(&sample_position("Original Title"))
+        .unwrap();
+    let hidden_pos = db
+        .create_position(&sample_position("Hidden Title"))
+        .unwrap();
+    let deleted_pos = db
+        .create_position(&sample_position("Removed Title"))
+        .unwrap();
+    let input = NewCvVersion {
+        name: "Original CV".into(),
+        language: "ar".into(),
+        template_id: Some("custom-template".into()),
+        section_order: Some(json!(["positions", "skills"])),
+        preserve_diacritics: Some(true),
+        layout: Some(json!({ "font_size_pt": 12 })),
+    };
+    let original = db.create_cv_version(&input).unwrap();
+    let item = db
+        .add_cv_item(&original.id, "positions", &pos.id, 3)
+        .unwrap();
+    db.set_cv_item_override(&item.id, json!({ "title": "Original Override" }))
+        .unwrap();
+    let hidden = db
+        .add_cv_item(&original.id, "positions", &hidden_pos.id, 7)
+        .unwrap();
+    db.update_cv_item(
+        &hidden.id,
+        &career_core::UpdateCvItem {
+            hidden: Some(true),
+            sort_order: None,
+        },
+    )
+    .unwrap();
+    let deleted = db
+        .add_cv_item(&original.id, "positions", &deleted_pos.id, 9)
+        .unwrap();
+    db.soft_delete_cv_item(&deleted.id).unwrap();
+    let original_items = db.list_cv_items(&original.id).unwrap();
+    let original_resolved = db.resolve_cv(&original.id).unwrap();
+
+    let copy = db.duplicate_cv_version(&original.id, "Copied CV").unwrap();
+    assert_ne!(copy.id, original.id);
+    assert_eq!(copy.name, "Copied CV");
+    assert_eq!(copy.language, original.language);
+    assert_eq!(copy.template_id, original.template_id);
+    assert_eq!(copy.section_order, original.section_order);
+    assert_eq!(copy.preserve_diacritics, original.preserve_diacritics);
+    assert_eq!(copy.layout_json, original.layout_json);
+    assert!(copy.deleted_at.is_none());
+    let copy_items = db.list_cv_items(&copy.id).unwrap();
+    assert_eq!(copy_items.len(), 2);
+    for (source, copied) in original_items.iter().zip(&copy_items) {
+        assert_ne!(source.id, copied.id);
+        assert_eq!(copied.cv_id, copy.id);
+        assert_eq!(copied.fact_type, source.fact_type);
+        assert_eq!(copied.fact_id, source.fact_id);
+        assert_eq!(copied.overrides_json, source.overrides_json);
+        assert_eq!(copied.hidden, source.hidden);
+        assert_eq!(copied.sort_order, source.sort_order);
+        assert!(copied.deleted_at.is_none());
+        assert_eq!(copied.created_at, copy.created_at);
+        assert_eq!(copied.updated_at, copy.updated_at);
+    }
+    let mut copy_resolved = db.resolve_cv(&copy.id).unwrap();
+    copy_resolved.cv_id = original.id.clone();
+    copy_resolved.name = original.name.clone();
+    assert_eq!(copy_resolved, original_resolved);
+
+    db.set_cv_item_override(&copy_items[0].id, json!({ "title": "Copy Override" }))
+        .unwrap();
+    db.update_cv_item(
+        &copy_items[1].id,
+        &career_core::UpdateCvItem {
+            hidden: Some(false),
+            sort_order: Some(1),
+        },
+    )
+    .unwrap();
+    db.update_cv_version(
+        &copy.id,
+        &NewCvVersion {
+            name: copy.name.clone(),
+            layout: Some(json!({ "font_size_pt": 14 })),
+            ..input
+        },
+    )
+    .unwrap();
+    let edited = db.resolve_cv(&copy.id).unwrap();
+    assert_eq!(edited.items.len(), 2);
+    assert_eq!(edited.items[1].data["title"], "Copy Override");
+    assert_ne!(edited.layout, original_resolved.layout);
+    assert_eq!(db.get_cv_version(&original.id).unwrap(), original);
+    assert_eq!(db.list_cv_items(&original.id).unwrap(), original_items);
+    assert_eq!(db.resolve_cv(&original.id).unwrap(), original_resolved);
+    assert_eq!(db.get_position(&pos.id).unwrap(), pos);
+    assert_eq!(db.get_position(&hidden_pos.id).unwrap(), hidden_pos);
+
+    db.soft_delete_cv_version(&original.id).unwrap();
+    assert!(matches!(
+        db.duplicate_cv_version(&original.id, "Deleted copy"),
+        Err(Error::NotFound { .. })
+    ));
+    assert!(matches!(
+        db.duplicate_cv_version("missing", "Missing copy"),
+        Err(Error::NotFound { .. })
+    ));
+    assert_eq!(db.list_cv_versions().unwrap().len(), 1);
+}
+
+#[test]
 fn add_cv_item_rejects_missing_or_deleted_fact() {
     let db = open_in_memory().unwrap();
     let cv = db

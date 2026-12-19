@@ -929,6 +929,47 @@ impl Db {
         self.get_cv_version(&id)
     }
 
+    pub fn duplicate_cv_version(&self, id: &str, new_name: &str) -> Result<CvVersion> {
+        let tx = self.conn.unchecked_transaction()?;
+        let source = self.get_cv_version(id)?;
+        let items = self.list_cv_items(id)?;
+        let copy_id = new_id();
+        let now = now_rfc3339_utc();
+        tx.execute(
+            "INSERT INTO cv_versions (id, name, language, template_id, section_order, preserve_diacritics, layout_json, created_at, updated_at)
+             VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+            params![
+                copy_id,
+                new_name,
+                source.language,
+                source.template_id,
+                source.section_order,
+                source.preserve_diacritics,
+                source.layout_json,
+                now,
+            ],
+        )?;
+        for item in items {
+            tx.execute(
+                "INSERT INTO cv_items (id, cv_id, fact_type, fact_id, overrides_json, hidden, sort_order, created_at, updated_at)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?8)",
+                params![
+                    new_id(),
+                    copy_id,
+                    item.fact_type,
+                    item.fact_id,
+                    item.overrides_json,
+                    item.hidden,
+                    item.sort_order,
+                    now,
+                ],
+            )?;
+        }
+        let copy = self.get_cv_version(&copy_id)?;
+        tx.commit()?;
+        Ok(copy)
+    }
+
     pub fn get_cv_version(&self, id: &str) -> Result<CvVersion> {
         self.conn
             .query_row(

@@ -299,6 +299,16 @@ fn cv_create(state: State<'_, DbState>, input: NewCvVersion) -> Result<CvVersion
 }
 
 #[tauri::command]
+fn cv_duplicate(state: State<'_, DbState>, id: String, name: String) -> Result<CvVersion, String> {
+    state
+        .db
+        .lock()
+        .map_err(|e| e.to_string())?
+        .duplicate_cv_version(&id, &name)
+        .map_err(|e| e.to_string())
+}
+
+#[tauri::command]
 fn cv_update(
     state: State<'_, DbState>,
     id: String,
@@ -579,6 +589,7 @@ pub fn run() {
             profile_upsert,
             cv_list,
             cv_create,
+            cv_duplicate,
             cv_update,
             cv_delete,
             cv_items,
