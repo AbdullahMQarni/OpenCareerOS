@@ -42,11 +42,14 @@ import { EmptyState } from "../components/EmptyState";
 import { Hero } from "../components/Hero";
 import { formatNumber } from "../format";
 import { resolveLanguage } from "../language";
+import { RichMessage } from "../richOutput/RichMessage";
+import type { ActionPage } from "../richOutput/schema";
 
 export interface AssistantPageProps {
   greetingLine: string;
   topSlot?: ReactNode;
   onOpenSettings: () => void;
+  onNavigate: (page: ActionPage) => void;
 }
 
 const modalSurface = {
@@ -69,6 +72,8 @@ const SUGGESTED_PROMPT_KEYS = [
   "assistantPage.promptSummarize",
   "assistantPage.promptBullets",
   "assistantPage.promptSkillsGap",
+  "assistantPage.promptRichTable",
+  "assistantPage.promptRichChart",
 ] as const;
 
 interface UiChatMessage extends ChatMessage {
@@ -90,6 +95,7 @@ export function AssistantPage({
   greetingLine,
   topSlot,
   onOpenSettings,
+  onNavigate,
 }: AssistantPageProps) {
   const { t, i18n } = useTranslation();
   const language = resolveLanguage(i18n.language);
@@ -380,17 +386,24 @@ export function AssistantPage({
                           : "var(--ocos-text)",
                       }}
                     >
-                      <Text
-                        component="div"
-                        size="sm"
-                        dir="auto"
-                        style={{
-                          whiteSpace: "pre-wrap",
-                          overflowWrap: "anywhere",
-                        }}
-                      >
-                        {message.content}
-                      </Text>
+                      {isUser ? (
+                        <Text
+                          component="div"
+                          size="sm"
+                          dir="auto"
+                          style={{
+                            whiteSpace: "pre-wrap",
+                            overflowWrap: "anywhere",
+                          }}
+                        >
+                          {message.content}
+                        </Text>
+                      ) : (
+                        <RichMessage
+                          text={message.content}
+                          onNavigate={onNavigate}
+                        />
+                      )}
                       {!isUser && (
                         <Group justify="flex-end" mt={6}>
                           <Button

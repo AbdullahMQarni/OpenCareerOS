@@ -336,6 +336,7 @@ export default function App() {
             greetingLine={greetingLine}
             topSlot={mobileTopBar}
             onOpenSettings={() => setActivePage("settings")}
+            onNavigate={setActivePage}
           />
         );
       case "settings":

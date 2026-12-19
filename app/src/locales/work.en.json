@@ -207,6 +207,8 @@
     "promptSummarize": "Summarize my experience",
     "promptBullets": "Suggest stronger bullet points for my latest position",
     "promptSkillsGap": "What skills am I missing for a data analyst role?",
+    "promptRichTable": "Compare my skills in a table",
+    "promptRichChart": "Show my applications by status as a chart",
     "thinking": "Thinking…",
     "copy": "Copy",
     "send": "Send",
@@ -232,6 +234,17 @@
     "previewEmpty": "(No career facts for this mode.)",
     "chatError": "Could not get a reply: {{message}}",
     "truthReminder": "The assistant is told to use only your recorded facts, but check every claim before using it.",
+    "rich": {
+      "modelNumbersNote": "Numbers provided by the model — verify",
+      "copyMarkdown": "Copy as Markdown",
+      "copyCsv": "Copy as CSV",
+      "showData": "Show data",
+      "hideData": "Hide data",
+      "before": "Before",
+      "after": "After",
+      "copyFactId": "Copy fact id",
+      "chartAria": "Chart: {{title}}, {{count}} categories"
+    },
     "validation": {
       "empty": "Enter a message before sending.",
       "tooLong": "This message exceeds the 8,000 character limit.",
