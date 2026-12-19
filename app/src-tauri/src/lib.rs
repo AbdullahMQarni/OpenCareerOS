@@ -1,6 +1,7 @@
 use std::path::PathBuf;
 use std::sync::Mutex;
 
+mod ai;
 mod cv_document;
 
 use career_core::{
@@ -624,6 +625,7 @@ pub fn run() {
         .setup(|app| {
             let directory = app.path().app_data_dir()?;
             std::fs::create_dir_all(&directory)?;
+            app.manage(ai::AiState::new(directory.clone()));
             let path = directory.join("opencareeros.db");
             let db = career_core::open(&path)?;
             let templates_dir = directory.join("templates");
@@ -636,6 +638,13 @@ pub fn run() {
             Ok(())
         })
         .invoke_handler(tauri::generate_handler![
+            ai::ai_providers,
+            ai::ai_settings_get,
+            ai::ai_settings_save,
+            ai::ai_key_set,
+            ai::ai_key_clear,
+            ai::ai_models,
+            ai::ai_test,
             app_info,
             kb_list,
             kb_create,

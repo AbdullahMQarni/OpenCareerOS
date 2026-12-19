@@ -1,1 +1,125 @@
-//! AI provider layer (placeholder; implemented by the slice-1 task).
+//! Blocking, platform-independent BYOK provider clients.
+mod anthropic;
+mod gemini;
+mod http;
+mod openai;
+mod storage;
+use serde::{Deserialize, Serialize};
+pub use storage::{validate_key, AiSettings, FileSecretStore, MemorySecretStore, SecretStore};
+#[derive(Clone, Copy, Debug, Serialize, Deserialize, PartialEq, Eq, Hash)]
+#[serde(rename_all = "lowercase")]
+pub enum ProviderId {
+    OpenAi,
+    Anthropic,
+    Gemini,
+    Local,
+}
+impl ProviderId {
+    pub const ALL: [Self; 4] = [Self::OpenAi, Self::Anthropic, Self::Gemini, Self::Local];
+    pub fn default_base_url(self) -> &'static str {
+        match self {
+            Self::OpenAi => "https://api.openai.com/v1",
+            Self::Anthropic => "https://api.anthropic.com",
+            Self::Gemini => "https://generativelanguage.googleapis.com",
+            Self::Local => "http://127.0.0.1:1234/v1",
+        }
+    }
+    pub fn needs_key(self) -> bool {
+        self != Self::Local
+    }
+    pub fn display_name(self) -> &'static str {
+        match self {
+            Self::OpenAi => "OpenAI",
+            Self::Anthropic => "Anthropic",
+            Self::Gemini => "Google Gemini",
+            Self::Local => "Local",
+        }
+    }
+    pub fn as_str(self) -> &'static str {
+        match self {
+            Self::OpenAi => "openai",
+            Self::Anthropic => "anthropic",
+            Self::Gemini => "gemini",
+            Self::Local => "local",
+        }
+    }
+}
+#[derive(Clone)]
+pub struct ChatRequest {
+    pub system: Option<String>,
+    pub user: String,
+    pub max_tokens: u32,
+    pub temperature: Option<f32>,
+    pub json: bool,
+}
+#[derive(Debug, Serialize)]
+pub struct ChatResponse {
+    pub text: String,
+    pub model: String,
+}
+#[derive(Debug, Serialize)]
+pub struct ModelInfo {
+    pub id: String,
+    pub label: String,
+}
+pub trait LlmClient: Send + Sync {
+    fn complete(&self, req: &ChatRequest) -> Result<ChatResponse, AiError>;
+    fn list_models(&self) -> Result<Vec<ModelInfo>, AiError>;
+}
+pub struct ClientConfig {
+    pub provider: ProviderId,
+    pub model: String,
+    pub base_url: Option<String>,
+    pub api_key: Option<String>,
+}
+#[derive(Debug, thiserror::Error)]
+pub enum AiError {
+    #[error("AI configuration: {0}")]
+    Config(String),
+    #[error("{provider:?} HTTP {status}: {message}")]
+    Http {
+        provider: ProviderId,
+        status: u16,
+        message: String,
+    },
+    #[error("AI network: {0}")]
+    Network(String),
+    #[error("AI response: {0}")]
+    Parse(String),
+    #[error("Unsupported AI operation")]
+    Unsupported,
+}
+pub fn validate_base_url(p: ProviderId, url: &str, has_key: bool) -> Result<(), AiError> {
+    http::validate_url(p, url, has_key, false)
+}
+pub fn build_client(cfg: ClientConfig) -> Result<Box<dyn LlmClient>, AiError> {
+    build(cfg, false)
+}
+fn build(mut cfg: ClientConfig, test_http: bool) -> Result<Box<dyn LlmClient>, AiError> {
+    if cfg.model.trim().is_empty() {
+        return Err(AiError::Config("Select a model".into()));
+    }
+    cfg.api_key = cfg.api_key.as_deref().map(validate_key).transpose()?;
+    if cfg.provider.needs_key() && cfg.api_key.is_none() {
+        return Err(AiError::Config("No key saved; add your API key".into()));
+    }
+    let base = cfg
+        .base_url
+        .as_deref()
+        .unwrap_or(cfg.provider.default_base_url())
+        .trim_end_matches('/')
+        .to_owned();
+    http::validate_url(cfg.provider, &base, cfg.api_key.is_some(), test_http)?;
+    let h = http::Http {
+        cfg,
+        base,
+        test_http,
+    };
+    Ok(match h.cfg.provider {
+        ProviderId::OpenAi | ProviderId::Local => Box::new(openai::Client(h)),
+        ProviderId::Anthropic => Box::new(anthropic::Client(h)),
+        ProviderId::Gemini => Box::new(gemini::Client(h)),
+    })
+}
+#[cfg(test)]
+mod tests;
