@@ -20,6 +20,7 @@ import {
   backupImport,
   type ImportReport,
 } from "../api";
+import { AiCard } from "../components/AiCard";
 import { Hero } from "../components/Hero";
 import { UpdateCard } from "../components/UpdateCard";
 import { formatNumber } from "../format";
@@ -245,6 +246,8 @@ export function SettingsPage({ greetingLine, topSlot }: PageProps) {
           </Group>
         </Stack>
       </Box>
+
+      <AiCard />
 
       <UpdateCard />
 

@@ -314,6 +314,52 @@ export const backupArchiveImport = () =>
 
 export const appInfo = () => invoke<AppInfo>("app_info");
 
+// ---- AI assistant (provider settings; slice 1) ----
+export type AiProviderId = "openai" | "anthropic" | "gemini" | "local";
+
+export interface AiProviderInfo {
+  id: AiProviderId;
+  name: string;
+  needs_key: boolean;
+  default_base_url: string;
+}
+
+export interface AiSettings {
+  provider: AiProviderId | null;
+  model: string | null;
+  base_url: string | null;
+  keys: Record<AiProviderId, boolean>;
+}
+
+export interface AiSettingsInput {
+  provider: AiProviderId;
+  model: string;
+  base_url: string | null;
+}
+
+export interface AiModel {
+  id: string;
+  label: string;
+}
+
+export interface AiTestResult {
+  ok: boolean;
+  latency_ms: number;
+  model: string;
+  message: string | null;
+}
+
+export const aiProviders = () => invoke<AiProviderInfo[]>("ai_providers");
+export const aiSettingsGet = () => invoke<AiSettings>("ai_settings_get");
+export const aiSettingsSave = (input: AiSettingsInput) =>
+  invoke<AiSettings>("ai_settings_save", { input });
+export const aiKeySet = (provider: AiProviderId, key: string) =>
+  invoke<void>("ai_key_set", { provider, key });
+export const aiKeyClear = (provider: AiProviderId) =>
+  invoke<void>("ai_key_clear", { provider });
+export const aiModels = () => invoke<AiModel[]>("ai_models");
+export const aiTest = () => invoke<AiTestResult>("ai_test");
+
 // Back-compat wrappers used by the Experience page.
 export const listPositions = () => kbList("positions");
 export const createPosition = (input: NewPosition) =>
