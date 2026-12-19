@@ -18,6 +18,7 @@ career-core = { path = "../../crates/career-core" }
 serde = { version = "1", features = ["derive"] }
 tauri = { version = "~2.13.0", features = [] }
 career-pdf = { path = "../../crates/career-pdf" }
+career-ai = { path = "../../crates/career-ai" }
 serde_json = "1"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 tauri-plugin-dialog = "~2"
@@ -25,3 +26,4 @@ tauri-plugin-dialog = "~2"
 [target.'cfg(not(any(target_os = "android", target_os = "ios")))'.dependencies]
 tauri-plugin-updater = "2"
 tauri-plugin-process = "2"
+keyring = { version = "3", default-features = false, features = ["apple-native", "windows-native", "sync-secret-service", "crypto-rust", "vendored"] }
